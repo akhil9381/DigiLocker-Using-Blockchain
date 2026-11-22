@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+
+# Synced client-side ZKP prover assets and contract ABIs
+public/zkp/*
+!public/zkp/.gitkeep
+src/services/artifacts/*
+!src/services/artifacts/.gitkeep

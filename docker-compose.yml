@@ -1,0 +1,55 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: digilocker-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-digilocker_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-CHANGE_ME_LOCAL_MONGO_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_DB_NAME:-digilocker_zkp}
+    volumes:
+      - mongo_data:/data/db
+
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: digilocker-ipfs
+    restart: unless-stopped
+    ports:
+      - "4001:4001"
+      - "${IPFS_API_PORT:-5001}:5001"
+      - "${IPFS_GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ipfs_data:/data/ipfs
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: digilocker-backend
+    profiles: ["full"]
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-5000}:5000"
+    env_file:
+      - ./backend/.env
+    depends_on:
+      - mongo
+      - ipfs
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: digilocker-frontend
+    profiles: ["full"]
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
+  ipfs_data:

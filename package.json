@@ -1,0 +1,34 @@
+{
+  "name": "digilocker-zkp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Blockchain-Based DigiLocker with Privacy-Preserving Credential Verification using Zero-Knowledge Proofs",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "frontend",
+    "backend",
+    "blockchain",
+    "zkp"
+  ],
+  "scripts": {
+    "infra:up": "docker compose up -d mongo ipfs",
+    "infra:down": "docker compose down",
+    "zkp:compile": "npm --workspace=zkp run compile",
+    "zkp:setup": "npm --workspace=zkp run setup",
+    "zkp:build": "npm run zkp:compile && npm run zkp:setup && npm run sync:artifacts",
+    "chain:node": "npm --workspace=blockchain run node",
+    "chain:deploy:local": "npm --workspace=blockchain run deploy:local && npm run sync:artifacts",
+    "chain:seed:local": "npm --workspace=blockchain run seed:local",
+    "sync:artifacts": "node scripts/sync-artifacts.js",
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:frontend": "npm --workspace=frontend run dev",
+    "test:blockchain": "npm --workspace=blockchain test",
+    "test:zkp": "npm --workspace=zkp test",
+    "test:backend": "npm --workspace=backend test",
+    "test:frontend": "npm --workspace=frontend test",
+    "test": "npm run test:blockchain && npm run test:zkp && npm run test:backend && npm run test:frontend"
+  }
+}

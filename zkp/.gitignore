@@ -1,0 +1,18 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Compiled & trusted-setup binaries
+artifacts/*
+!artifacts/.gitkeep
+*.ptau
+*.zkey
+*.wtns
+*.r1cs
+*.sym
+
+# Sensitive private inputs and generated proofs
+inputs/private/
+**/proof*.json
+**/public*.json

@@ -1,0 +1,20 @@
+{
+  "name": "@digilocker/zkp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Circom circuits, Groth16 setup, prover, and verifier for DigiLocker ZKP",
+  "scripts": {
+    "compile": "node scripts/compile.js",
+    "setup": "node scripts/setup.js",
+    "export-verifier": "node scripts/export-verifier.js",
+    "test": "mocha test/**/*.test.js"
+  },
+  "dependencies": {
+    "circomlib": "^2.0.5",
+    "snarkjs": "^0.7.4"
+  },
+  "devDependencies": {
+    "chai": "^4.4.1",
+    "mocha": "^10.4.0"
+  }
+}

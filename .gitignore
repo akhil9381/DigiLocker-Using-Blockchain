@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment variables (never commit real secrets)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Keys, certificates, and wallets
+*.pem
+*.key
+*.p12
+*.mnemonic
+
+# ZKP generated artifacts and sensitive witness/proof data
+*.ptau
+*.zkey
+*.wtns
+*.r1cs
+*.sym
+**/proof*.json
+zkp/inputs/private/
+zkp/artifacts/*
+!zkp/artifacts/.gitkeep
+
+# Blockchain build outputs and local deployment state
+blockchain/artifacts/
+blockchain/cache/
+blockchain/deployments/localhost.json
+
+# Backend runtime and synced artifacts
+backend/uploads/
+backend/src/config/artifacts/*
+!backend/src/config/artifacts/.gitkeep
+
+# Frontend build outputs and synced artifacts
+frontend/dist/
+frontend/public/zkp/*
+!frontend/public/zkp/.gitkeep
+frontend/src/services/artifacts/*
+!frontend/src/services/artifacts/.gitkeep
+
+# Logs, coverage, and OS artifacts
+logs/
+*.log
+coverage/
+.DS_Store
+Thumbs.db

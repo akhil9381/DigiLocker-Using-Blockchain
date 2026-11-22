@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+uploads/
+logs/
+*.log
+coverage/
+
+# Synced blockchain ABIs, deployments, and ZKP verification keys
+src/config/artifacts/*
+!src/config/artifacts/.gitkeep
