@@ -1,0 +1,126 @@
+'use strict';
+
+const mongoose = require('mongoose');
+
+const DOCUMENT_CATEGORIES = Object.freeze([
+  'IDENTITY',
+  'EDUCATION',
+  'FINANCIAL',
+  'MEDICAL',
+  'LEGAL',
+  'OTHER',
+]);
+
+const DOCUMENT_STATUS = Object.freeze({
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED',
+});
+
+const encryptionMetadataSchema = new mongoose.Schema(
+  {
+    algorithm: { type: String, required: true, default: 'aes-256-gcm' },
+    iv: { type: String, required: true },
+    authTag: { type: String, required: true },
+    wrappedDek: { type: String, required: true },
+    keyIv: { type: String, required: true },
+    keyAuthTag: { type: String, required: true },
+  },
+  { _id: false }
+);
+
+const documentSchema = new mongoose.Schema(
+  {
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 150,
+    },
+    category: {
+      type: String,
+      enum: DOCUMENT_CATEGORIES,
+      default: 'OTHER',
+      index: true,
+    },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: '',
+    },
+    originalFilename: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    mimeType: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    fileSize: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    encryptedSize: {
+      type: Number,
+      required: true,
+      min: 1,
+    },
+    fileHash: {
+      type: String,
+      required: true,
+      index: true,
+    },
+    ipfsCid: {
+      type: String,
+      required: true,
+      index: true,
+    },
+    encryption: {
+      type: encryptionMetadataSchema,
+      required: true,
+      select: false,
+    },
+    status: {
+      type: String,
+      enum: Object.values(DOCUMENT_STATUS),
+      default: DOCUMENT_STATUS.ACTIVE,
+      index: true,
+    },
+    archivedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        ret.id = ret._id.toString();
+        delete ret._id;
+        delete ret.__v;
+        delete ret.encryption;
+        return ret;
+      },
+    },
+  }
+);
+
+documentSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
+
+const Document = mongoose.model('Document', documentSchema);
+
+module.exports = {
+  Document,
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_STATUS,
+};
