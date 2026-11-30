@@ -14,6 +14,60 @@ function ensureRuntimeDir() {
   fs.mkdirSync(RUNTIME_DIR, { recursive: true });
 }
 
+function getWindowsCmdPath() {
+  const sysRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
+  const candidates = [
+    process.env.ComSpec,
+    process.env.COMSPEC,
+    path.join(sysRoot, 'System32', 'cmd.exe'),
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return 'cmd.exe';
+}
+
+function getWindowsTaskkillPath() {
+  const sysRoot = process.env.SystemRoot || process.env.windir || 'C:\\Windows';
+  const candidate = path.join(sysRoot, 'System32', 'taskkill.exe');
+  return fs.existsSync(candidate) ? candidate : 'taskkill';
+}
+
+function prependToEnvPath(env, dir = null) {
+  const isWin = process.platform === 'win32';
+  const pathKeys = Object.keys(env).filter((k) => k.toLowerCase() === 'path');
+  const primaryKey = pathKeys[0] || (isWin ? 'Path' : 'PATH');
+  const existingParts = pathKeys
+    .map((k) => env[k])
+    .filter(Boolean)
+    .join(path.delimiter)
+    .split(path.delimiter)
+    .filter(Boolean);
+
+  for (const k of pathKeys) {
+    if (k !== primaryKey) {
+      delete env[k];
+    }
+  }
+
+  const combined = dir ? [dir, ...existingParts] : existingParts;
+  const seen = new Set();
+  const deduped = [];
+  for (const entry of combined) {
+    const key = isWin ? entry.toLowerCase() : entry;
+    if (!seen.has(key)) {
+      seen.add(key);
+      deduped.push(entry);
+    }
+  }
+
+  env[primaryKey] = deduped.join(path.delimiter);
+  return env;
+}
+
 function resolveDockerEnv() {
   const env = { ...process.env };
   const candidateBins = [];
@@ -28,29 +82,40 @@ function resolveDockerEnv() {
   for (const dir of candidateBins) {
     const exe = path.join(dir, 'docker.exe');
     if (fs.existsSync(exe)) {
-      env.PATH = `${dir}${path.delimiter}${env.PATH || ''}`;
-      env.Path = `${dir}${path.delimiter}${env.Path || ''}`;
-      return { dockerBin: 'docker', env };
+      prependToEnvPath(env, dir);
+      return { dockerBin: exe, env };
     }
   }
 
+  prependToEnvPath(env);
   return { dockerBin: 'docker', env };
 }
 
 function runCommandSync(command, args, { env = process.env, label } = {}) {
   const isWin = process.platform === 'win32';
-  const result = isWin
-    ? spawnSync('cmd.exe', ['/d', '/s', '/c', command, ...args], {
-        cwd: ROOT_DIR,
-        env,
-        stdio: 'inherit',
-        windowsHide: true,
-      })
-    : spawnSync(command, args, {
-        cwd: ROOT_DIR,
-        env,
-        stdio: 'inherit',
-      });
+  let result;
+
+  if (!isWin) {
+    result = spawnSync(command, args, {
+      cwd: ROOT_DIR,
+      env,
+      stdio: 'inherit',
+    });
+  } else if (command.toLowerCase().endsWith('.exe') && fs.existsSync(command)) {
+    result = spawnSync(command, args, {
+      cwd: ROOT_DIR,
+      env,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+  } else {
+    result = spawnSync(getWindowsCmdPath(), ['/d', '/s', '/c', command, ...args], {
+      cwd: ROOT_DIR,
+      env,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+  }
 
   if (result.error) {
     throw new Error(`${label || command} failed: ${result.error.message}`);
@@ -67,7 +132,7 @@ function spawnDetachedService(command, args, { logFile, env = process.env }) {
 
   const isWin = process.platform === 'win32';
   const child = isWin
-    ? spawn('cmd.exe', ['/d', '/c', command, ...args], {
+    ? spawn(getWindowsCmdPath(), ['/d', '/c', command, ...args], {
         cwd: ROOT_DIR,
         env,
         detached: true,
@@ -172,7 +237,7 @@ function killPidTree(pid) {
   if (!pid || typeof pid !== 'number') return false;
 
   if (process.platform === 'win32') {
-    const res = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+    const res = spawnSync(getWindowsTaskkillPath(), ['/PID', String(pid), '/T', '/F'], {
       stdio: 'ignore',
       windowsHide: true,
     });

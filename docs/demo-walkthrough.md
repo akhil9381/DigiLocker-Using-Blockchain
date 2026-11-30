@@ -21,6 +21,7 @@
    npm run dev:frontend
    ```
 5. In MetaMask, add local network `http://127.0.0.1:8545` (Chain ID `31337`) and import Hardhat Account `#0` (Platform Admin owner of `IssuerRegistry.sol`) and Account `#1` (Authorized Institution Issuer).
+   > **Note (after restarting Hardhat):** Restarting `npm run start:all` or `npm run chain:node` resets all account nonces on chain `31337` back to `0`. If MetaMask fails with `Nonce too high` (`-32603`), open **MetaMask -> Settings -> Advanced -> Clear activity tab data** (or **Clear activity and nonce data**) and retry.
 
 ## 2. End-to-End Portal Demonstration Flow
 1. **Admin Governance (`ADMIN`):**

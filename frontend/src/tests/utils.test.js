@@ -8,6 +8,7 @@ import {
 } from '../utils/constants';
 import { formatDateTime, formatFileSize, truncateAddress, truncateCid } from '../utils/formatters';
 import { validateEmail, validatePassword } from '../utils/validators';
+import { translateWalletError } from '../services/contract.service';
 
 describe('frontend utilities and role constants', () => {
   it('truncates Ethereum addresses cleanly and handles empty input', () => {
@@ -58,5 +59,31 @@ describe('frontend utilities and role constants', () => {
     const credTypeValues = CREDENTIAL_TYPES.map((t) => t.value);
     expect(credTypeValues).toContain('MARKSHEET');
     expect(credTypeValues).toContain('ENROLLMENT_CERTIFICATE');
+  });
+
+  it('translates stale Hardhat/MetaMask nonce, rejection, and revert errors cleanly', () => {
+    const nonceErr = Object.assign(
+      new Error(
+        'could not coalesce error (error={ "code": -32603, "message": "RPC 0x7a69 Custom eth_sendRawTransaction: Nonce too high. Expected nonce to be 0 but got 1. Note that transactions can\'t be queued when automining." }, code=UNKNOWN_ERROR)'
+      ),
+      {
+        code: 'UNKNOWN_ERROR',
+        error: {
+          code: -32603,
+          message:
+            "RPC 0x7a69 Custom eth_sendRawTransaction: Nonce too high. Expected nonce to be 0 but got 1. Note that transactions can't be queued when automining.",
+        },
+      }
+    );
+
+    const translatedNonce = translateWalletError(nonceErr);
+    expect(translatedNonce.message).toContain('chain expects nonce 0, MetaMask sent 1');
+    expect(translatedNonce.message).toContain('Clear activity tab data');
+
+    const rejected = translateWalletError({ code: 4001, message: 'User denied transaction' });
+    expect(rejected.message).toBe('Transaction was rejected in MetaMask.');
+
+    const reverted = translateWalletError({ code: 'CALL_EXCEPTION', reason: 'DocumentAlreadyAnchored' });
+    expect(reverted.message).toContain('DocumentAlreadyAnchored');
   });
 });

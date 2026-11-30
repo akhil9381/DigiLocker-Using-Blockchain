@@ -188,18 +188,78 @@ async function getBrowserSigner(expectedChainId, { requireFunds = false } = {}) 
   };
 }
 
+function collectErrorText(err) {
+  return [
+    err?.shortMessage,
+    err?.reason,
+    err?.error?.message,
+    err?.info?.error?.message,
+    err?.data?.message,
+    err?.data?.originalError?.message,
+    err?.cause?.message,
+    err?.message,
+  ]
+    .filter(Boolean)
+    .join(' | ');
+}
+
+export function translateWalletError(err) {
+  if (isErrorCode(err, 4001) || err?.code === 'ACTION_REJECTED') {
+    return new Error('Transaction was rejected in MetaMask.');
+  }
+
+  const text = collectErrorText(err);
+
+  if (
+    err?.code === 'NONCE_EXPIRED' ||
+    /nonce too (high|low)|invalid nonce|nonce has already been used/i.test(text)
+  ) {
+    const match = text.match(/Expected nonce to be (\d+) but got (\d+)/i);
+    const detail = match ? ` (chain expects nonce ${match[1]}, MetaMask sent ${match[2]})` : '';
+    return new Error(
+      `MetaMask cached a stale transaction nonce${detail} from a previous local Hardhat session. In MetaMask, open Settings -> Advanced -> "Clear activity tab data" (or "Clear activity and nonce data"), then retry.`
+    );
+  }
+
+  if (err?.code === 'INSUFFICIENT_FUNDS' || /insufficient funds/i.test(text)) {
+    return new Error(
+      'Insufficient ETH for gas in the active MetaMask account. On Hardhat Localhost (31337), import and select a Hardhat test account.'
+    );
+  }
+
+  if (err?.code === 'CALL_EXCEPTION' || /execution reverted/i.test(text)) {
+    if (err?.reason) {
+      return new Error(`Transaction reverted on-chain: ${err.reason}`);
+    }
+    return new Error(
+      'Transaction reverted on-chain. Verify that the active MetaMask account is authorized for this action and contract state is valid.'
+    );
+  }
+
+  if (
+    err?.code === 'NETWORK_ERROR' ||
+    /failed to fetch|econnrefused|could not detect network/i.test(text)
+  ) {
+    return new Error(
+      'Cannot reach the local blockchain RPC node. Ensure Hardhat is running at http://127.0.0.1:8545 (for example via npm run start:all).'
+    );
+  }
+
+  return err instanceof Error ? err : new Error(text || 'Blockchain transaction failed.');
+}
+
 async function sendWithAuthRetry(expectedChainId, { requireFunds = true } = {}, runner) {
   try {
     const { signer, address } = await getBrowserSigner(expectedChainId, { requireFunds });
     return await runner({ signer, address });
   } catch (err) {
     if (isErrorCode(err, 4001) || err?.code === 'ACTION_REJECTED') {
-      throw new Error('Transaction was rejected in MetaMask.');
+      throw translateWalletError(err);
     }
 
     const isUnauthorized =
       isErrorCode(err, 4100) ||
-      /not been authorized by the user/i.test(String(err?.message || ''));
+      /not been authorized by the user/i.test(collectErrorText(err));
 
     if (isUnauthorized && typeof window !== 'undefined' && window.ethereum) {
       try {
@@ -207,27 +267,21 @@ async function sendWithAuthRetry(expectedChainId, { requireFunds = true } = {}, 
         const { signer, address } = await getBrowserSigner(expectedChainId, { requireFunds });
         return await runner({ signer, address });
       } catch (retryErr) {
-        if (isErrorCode(retryErr, 4001) || retryErr?.code === 'ACTION_REJECTED') {
-          throw new Error('Transaction was rejected in MetaMask.');
+        if (
+          isErrorCode(retryErr, 4100) ||
+          /not been authorized by the user/i.test(collectErrorText(retryErr))
+        ) {
+          throw new Error(
+            retryErr?.shortMessage ||
+              retryErr?.message ||
+              'MetaMask account is not authorized for eth_sendTransaction on this site.'
+          );
         }
-        throw new Error(
-          retryErr?.shortMessage ||
-            retryErr?.message ||
-            'MetaMask account is not authorized for eth_sendTransaction on this site.'
-        );
+        throw translateWalletError(retryErr);
       }
     }
 
-    if (
-      err?.code === 'INSUFFICIENT_FUNDS' ||
-      /insufficient funds/i.test(String(err?.message || ''))
-    ) {
-      throw new Error(
-        'Insufficient ETH for gas in the active MetaMask account. On Hardhat Localhost (31337), import and select a Hardhat test account.'
-      );
-    }
-
-    throw err;
+    throw translateWalletError(err);
   }
 }
 
