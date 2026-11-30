@@ -15,6 +15,16 @@ export async function getMe() {
   return data.data.user;
 }
 
+export async function updateProfile(payload) {
+  const { data } = await apiClient.patch('/auth/profile', payload);
+  return data.data.user;
+}
+
+export async function changePassword(payload) {
+  const { data } = await apiClient.post('/auth/change-password', payload);
+  return data.data;
+}
+
 export async function requestWalletChallenge() {
   const { data } = await apiClient.post('/auth/wallet/challenge');
   return data.data;

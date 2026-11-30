@@ -15,3 +15,11 @@ export async function getPlatformAuditLogs(params = {}) {
     pagination: data.meta?.pagination,
   };
 }
+
+export async function getVerificationHistory(params = {}) {
+  const { data } = await apiClient.get('/audit/verifications', { params });
+  return {
+    verifications: data.data.verifications,
+    pagination: data.meta?.pagination,
+  };
+}

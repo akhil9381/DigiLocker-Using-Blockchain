@@ -3,6 +3,8 @@
 const { z } = require('zod');
 const { DOCUMENT_CATEGORIES } = require('../models/Document');
 
+const SORT_OPTIONS = ['newest', 'oldest', 'title_asc', 'title_desc', 'size_desc', 'size_asc'];
+
 const optionalEmptyToUndefined = (schema) =>
   z.preprocess(
     (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
@@ -34,6 +36,7 @@ const listDocumentsSchema = z.object({
     category: optionalEmptyToUndefined(z.enum(DOCUMENT_CATEGORIES)),
     search: optionalEmptyToUndefined(z.string().trim().min(1).max(100)),
     includeArchived: optionalEmptyToUndefined(z.enum(['true', 'false'])),
+    sortBy: optionalEmptyToUndefined(z.enum(SORT_OPTIONS)).default('newest'),
   }),
 });
 
@@ -43,8 +46,22 @@ const documentIdParamSchema = z.object({
   }),
 });
 
+const anchorDocumentSchema = z.object({
+  params: z.object({
+    id: z.string().regex(/^[a-fA-F0-9]{24}$/, 'Invalid document ID'),
+  }),
+  body: z.object({
+    txHash: z
+      .string()
+      .trim()
+      .regex(/^0x[a-fA-F0-9]{64}$/, 'Must be a valid 32-byte transaction hash'),
+  }),
+});
+
 module.exports = {
+  SORT_OPTIONS,
   uploadDocumentSchema,
   listDocumentsSchema,
   documentIdParamSchema,
+  anchorDocumentSchema,
 };

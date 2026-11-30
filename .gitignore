@@ -43,7 +43,8 @@ frontend/public/zkp/*
 frontend/src/services/artifacts/*
 !frontend/src/services/artifacts/.gitkeep
 
-# Logs, coverage, and OS artifacts
+# Logs, runtime state, coverage, and OS artifacts
+.runtime/
 logs/
 *.log
 coverage/

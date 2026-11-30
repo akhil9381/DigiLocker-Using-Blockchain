@@ -1,14 +1,25 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  Activity,
+  Award,
+  Bell,
+  Building2,
+  ClipboardCheck,
   FileCheck2,
   FolderLock,
   LayoutDashboard,
   LogOut,
+  QrCode,
   ScrollText,
+  Share2,
   ShieldCheck,
   UserCheck,
+  UserCircle2,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import * as notificationService from '../services/notification.service';
 import { ROLE_LABELS, ROLES } from '../utils/constants';
 import { truncateAddress } from '../utils/formatters';
 import { Button } from '../components/common/Button';
@@ -20,20 +31,42 @@ function getNavItems(role) {
       return [
         { to: '/user/dashboard', label: 'Dashboard', icon: LayoutDashboard },
         { to: '/user/documents', label: 'Documents', icon: FolderLock },
+        { to: '/user/credentials', label: 'Credentials', icon: Award },
+        { to: '/user/requests', label: 'Requests', icon: ClipboardCheck },
+        { to: '/user/consents', label: 'Consent Shares', icon: Share2 },
+        { to: '/notifications', label: 'Notifications', icon: Bell },
+        { to: '/profile', label: 'Profile', icon: UserCircle2 },
         { to: '/audit', label: 'Audit Logs', icon: ScrollText },
       ];
     case ROLES.ISSUER:
       return [
-        { to: '/issuer/dashboard', label: 'Issuer Console', icon: FileCheck2 },
+        { to: '/issuer/dashboard', label: 'Issuer Console', icon: LayoutDashboard },
+        { to: '/issuer/credentials', label: 'Issue & Bulk', icon: FileCheck2 },
+        { to: '/notifications', label: 'Notifications', icon: Bell },
+        { to: '/profile', label: 'Profile', icon: UserCircle2 },
         { to: '/audit', label: 'Audit Logs', icon: ScrollText },
       ];
     case ROLES.VERIFIER:
       return [
         { to: '/verifier/dashboard', label: 'Verifier Console', icon: UserCheck },
+        { to: '/verifier/requests', label: 'Requests', icon: ClipboardCheck },
+        { to: '/verifier/verify', label: 'Verify ZKP', icon: ShieldCheck },
+        { to: '/verifier/qr-verify', label: 'QR Scanner', icon: QrCode },
+        { to: '/verifier/shares', label: 'Shared Access', icon: Share2 },
+        { to: '/notifications', label: 'Notifications', icon: Bell },
+        { to: '/profile', label: 'Profile', icon: UserCircle2 },
         { to: '/audit', label: 'Audit Logs', icon: ScrollText },
       ];
     case ROLES.ADMIN:
-      return [{ to: '/audit', label: 'Platform Audit', icon: ScrollText }];
+      return [
+        { to: '/admin/dashboard', label: 'Admin Console', icon: LayoutDashboard },
+        { to: '/admin/issuers', label: 'Issuer Approvals', icon: Building2 },
+        { to: '/admin/users', label: 'Users & Verifiers', icon: Users },
+        { to: '/admin/monitoring', label: 'Monitoring', icon: Activity },
+        { to: '/audit', label: 'Platform Audit', icon: ScrollText },
+        { to: '/notifications', label: 'Notifications', icon: Bell },
+        { to: '/profile', label: 'Profile', icon: UserCircle2 },
+      ];
     default:
       return [{ to: '/audit', label: 'Audit Logs', icon: ScrollText }];
   }
@@ -42,8 +75,23 @@ function getNavItems(role) {
 export function DashboardLayout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const navItems = getNavItems(user?.role);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+    notificationService
+      .listNotifications({ limit: 1, unreadOnly: 'true' })
+      .then((res) => {
+        if (active) setUnreadCount(res.unreadCount || 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   function handleLogout() {
     logout();
@@ -63,31 +111,38 @@ export function DashboardLayout({ children }) {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {navItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
+                `flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
                   isActive
                     ? 'bg-indigo-50 text-indigo-700'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`
               }
             >
-              <Icon className="h-4 w-4" />
-              {label}
+              <span className="flex items-center gap-3">
+                <Icon className="h-4 w-4" />
+                {label}
+              </span>
+              {to === '/notifications' && unreadCount > 0 && (
+                <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
 
         <div className="border-t border-slate-200 p-4 text-xs text-slate-500">
           <div className="flex items-center gap-2 font-medium text-slate-700">
-            <FolderLock className="h-4 w-4 text-indigo-600" />
-            Phase 2 Foundation
+            <ShieldCheck className="h-4 w-4 text-indigo-600" />
+            Ethereum + IPFS + ZKP
           </div>
-          <p className="mt-1">Documents, Credentials & ZKP modules plug in here next.</p>
+          <p className="mt-1">AES-256-GCM storage with 5 Groth16 circuits.</p>
         </div>
       </aside>
 
@@ -96,14 +151,24 @@ export function DashboardLayout({ children }) {
           <div className="flex items-center gap-3">
             <span className="text-sm font-semibold text-slate-900">{user?.fullName}</span>
             <StatusBadge status={user?.role} label={ROLE_LABELS[user?.role] || user?.role} />
-            {user?.institutionName && (
+            {(user?.institutionName || user?.organizationName) && (
               <span className="hidden text-xs text-slate-500 sm:inline">
-                · {user.institutionName}
+                · {user.institutionName || user.organizationName}
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/notifications"
+              className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+              title="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-2 w-2 rounded-full bg-indigo-600" />
+              )}
+            </Link>
             <span className="hidden rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-600 sm:inline">
               {user?.walletAddress
                 ? `Wallet: ${truncateAddress(user.walletAddress)}`

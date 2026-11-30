@@ -9,6 +9,15 @@ const optionalTrimmedString = (minLen, maxLen) =>
     z.string().trim().min(minLen).max(maxLen).optional()
   );
 
+const passwordRule = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be at most 128 characters')
+  .regex(
+    /^(?=.*[A-Za-z])(?=.*\d).+$/,
+    'Password must contain at least one letter and one number'
+  );
+
 const registerSchema = z.object({
   body: z
     .object({
@@ -18,17 +27,11 @@ const registerSchema = z.object({
         .min(2, 'Full name must be at least 2 characters')
         .max(100, 'Full name must be at most 100 characters'),
       email: z.string().trim().email('Valid email address is required').toLowerCase(),
-      password: z
-        .string()
-        .min(8, 'Password must be at least 8 characters')
-        .max(128, 'Password must be at most 128 characters')
-        .regex(
-          /^(?=.*[A-Za-z])(?=.*\d).+$/,
-          'Password must contain at least one letter and one number'
-        ),
+      password: passwordRule,
       role: z.enum(SELF_REGISTER_ROLES).default(ROLES.USER),
       institutionName: optionalTrimmedString(2, 150),
       institutionRegistrationId: optionalTrimmedString(2, 100),
+      organizationName: optionalTrimmedString(2, 150),
     })
     .superRefine((data, ctx) => {
       if (data.role === ROLES.ISSUER && !data.institutionName) {
@@ -58,8 +61,44 @@ const linkWalletSchema = z.object({
   }),
 });
 
+const updateProfileSchema = z.object({
+  body: z
+    .object({
+      fullName: optionalTrimmedString(2, 100),
+      phone: z.preprocess(
+        (val) => (typeof val === 'string' && val.trim() === '' ? '' : val),
+        z.string().trim().max(30).optional()
+      ),
+      bio: z.preprocess(
+        (val) => (typeof val === 'string' && val.trim() === '' ? '' : val),
+        z.string().trim().max(400).optional()
+      ),
+      institutionName: optionalTrimmedString(2, 150),
+      institutionRegistrationId: z.preprocess(
+        (val) => (typeof val === 'string' && val.trim() === '' ? '' : val),
+        z.string().trim().max(100).optional()
+      ),
+      organizationName: z.preprocess(
+        (val) => (typeof val === 'string' && val.trim() === '' ? '' : val),
+        z.string().trim().max(150).optional()
+      ),
+    })
+    .refine((data) => Object.values(data).some((v) => v !== undefined), {
+      message: 'Provide at least one profile field to update',
+    }),
+});
+
+const changePasswordSchema = z.object({
+  body: z.object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: passwordRule,
+  }),
+});
+
 module.exports = {
   registerSchema,
   loginSchema,
   linkWalletSchema,
+  updateProfileSchema,
+  changePasswordSchema,
 };

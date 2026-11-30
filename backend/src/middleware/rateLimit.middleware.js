@@ -35,7 +35,23 @@ const apiRateLimiter = rateLimit({
   },
 });
 
+const zkpRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTest,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many ZKP verification requests. Please try again later.',
+    },
+  },
+});
+
 module.exports = {
   authRateLimiter,
   apiRateLimiter,
+  zkpRateLimiter,
 };

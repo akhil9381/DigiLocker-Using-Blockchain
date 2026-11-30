@@ -11,6 +11,13 @@ const ROLES = Object.freeze({
 
 const SELF_REGISTER_ROLES = Object.freeze([ROLES.USER, ROLES.ISSUER, ROLES.VERIFIER]);
 
+const ISSUER_APPROVAL_STATUS = Object.freeze({
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  NOT_APPLICABLE: 'NOT_APPLICABLE',
+});
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -61,6 +68,42 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 100,
     },
+    organizationName: {
+      type: String,
+      trim: true,
+      maxlength: 150,
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+    },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: 400,
+    },
+    issuerApprovalStatus: {
+      type: String,
+      enum: Object.values(ISSUER_APPROVAL_STATUS),
+      default: ISSUER_APPROVAL_STATUS.NOT_APPLICABLE,
+      index: true,
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    approvedAt: {
+      type: Date,
+      default: null,
+    },
+    approvalNote: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+      default: null,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -91,4 +134,5 @@ module.exports = {
   User,
   ROLES,
   SELF_REGISTER_ROLES,
+  ISSUER_APPROVAL_STATUS,
 };

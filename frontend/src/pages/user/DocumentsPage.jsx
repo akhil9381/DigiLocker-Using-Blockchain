@@ -1,27 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Anchor,
   Archive,
   Check,
+  CheckCircle2,
   Copy,
   Download,
+  Eye,
   FileLock2,
+  History,
   Plus,
   Search,
+  Share2,
   ShieldCheck,
 } from 'lucide-react';
 import * as documentService from '../../services/document.service';
+import * as contractService from '../../services/contract.service';
 import { extractApiErrorMessage } from '../../services/apiClient';
 import { DOCUMENT_CATEGORIES } from '../../utils/constants';
-import { formatDateTime, formatFileSize, truncateCid } from '../../utils/formatters';
+import { formatDateTime, formatFileSize, truncateAddress, truncateCid } from '../../utils/formatters';
 import { Button } from '../../components/common/Button';
 import { FileDropzone } from '../../components/common/FileDropzone';
 import { Modal } from '../../components/common/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { ShareConsentModal } from '../../components/consent/ShareConsentModal';
 
 export function DocumentsPage() {
   const [documents, setDocuments] = useState([]);
   const [pagination, setPagination] = useState(null);
-  const [filters, setFilters] = useState({ page: 1, limit: 12, search: '', category: '' });
+  const [filters, setFilters] = useState({
+    page: 1,
+    limit: 12,
+    search: '',
+    category: '',
+    sortBy: 'newest',
+  });
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
@@ -33,10 +46,15 @@ export function DocumentsPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(null);
 
-  // Download / Archive state
+  // Download / Preview / Anchor / Integrity / History / Archive / Share state
   const [busyDocId, setBusyDocId] = useState(null);
+  const [busyAction, setBusyAction] = useState(null);
+  const [previewState, setPreviewState] = useState(null);
+  const [integrityResult, setIntegrityResult] = useState(null);
+  const [historyState, setHistoryState] = useState(null);
   const [archiveTarget, setArchiveTarget] = useState(null);
   const [archiving, setArchiving] = useState(false);
+  const [shareTarget, setShareTarget] = useState(null);
 
   const loadDocuments = useCallback(async () => {
     setLoading(true);
@@ -44,6 +62,7 @@ export function DocumentsPage() {
       const params = {
         page: filters.page,
         limit: filters.limit,
+        sortBy: filters.sortBy,
       };
       if (filters.search.trim()) params.search = filters.search.trim();
       if (filters.category) params.category = filters.category;
@@ -64,6 +83,21 @@ export function DocumentsPage() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    return () => {
+      if (previewState?.blobUrl) {
+        URL.revokeObjectURL(previewState.blobUrl);
+      }
+    };
+  }, [previewState]);
+
+  function closePreview() {
+    if (previewState?.blobUrl) {
+      URL.revokeObjectURL(previewState.blobUrl);
+    }
+    setPreviewState(null);
+  }
 
   function openUploadModal() {
     setSelectedFile(null);
@@ -111,6 +145,7 @@ export function DocumentsPage() {
 
   async function handleDownload(doc) {
     setBusyDocId(doc.id);
+    setBusyAction('download');
     setBanner(null);
     try {
       const result = await documentService.downloadDocument(doc.id, doc.originalFilename);
@@ -125,6 +160,86 @@ export function DocumentsPage() {
       });
     } finally {
       setBusyDocId(null);
+      setBusyAction(null);
+    }
+  }
+
+  async function handlePreview(doc) {
+    setBusyDocId(doc.id);
+    setBusyAction('preview');
+    setBanner(null);
+    try {
+      const preview = await documentService.previewDocument(doc.id, doc.originalFilename);
+      setPreviewState({ ...preview, title: doc.title });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiErrorMessage(err, 'Failed to decrypt document for preview'),
+      });
+    } finally {
+      setBusyDocId(null);
+      setBusyAction(null);
+    }
+  }
+
+  async function handleAnchorOnChain(doc) {
+    setBusyDocId(doc.id);
+    setBusyAction('anchor');
+    setBanner(null);
+    try {
+      const detail = await documentService.getDocument(doc.id);
+      const txHash = await contractService.anchorDocumentHashOnChain({
+        documentHash: detail.documentHashBytes32,
+        ownerHash: detail.ownerHashBytes32,
+      });
+      await documentService.anchorDocument(doc.id, txHash);
+      setBanner({
+        type: 'success',
+        message: `Anchored SHA-256 hash of "${doc.title}" on CredentialRegistry.sol (tx: ${truncateAddress(txHash, 10, 8)}).`,
+      });
+      await loadDocuments();
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiErrorMessage(err, 'Failed to anchor document hash on blockchain'),
+      });
+    } finally {
+      setBusyDocId(null);
+      setBusyAction(null);
+    }
+  }
+
+  async function handleVerifyIntegrity(doc) {
+    setBusyDocId(doc.id);
+    setBusyAction('verify');
+    try {
+      const res = await documentService.verifyDocumentIntegrity(doc.id);
+      setIntegrityResult({ ...res, title: doc.title });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiErrorMessage(err, 'Integrity check failed'),
+      });
+    } finally {
+      setBusyDocId(null);
+      setBusyAction(null);
+    }
+  }
+
+  async function handleShowHistory(doc) {
+    setBusyDocId(doc.id);
+    setBusyAction('history');
+    try {
+      const res = await documentService.getDocumentHistory(doc.id);
+      setHistoryState(res);
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: extractApiErrorMessage(err, 'Failed to fetch document access history'),
+      });
+    } finally {
+      setBusyDocId(null);
+      setBusyAction(null);
     }
   }
 
@@ -165,8 +280,8 @@ export function DocumentsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Encrypted Document Vault</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Files are encrypted with per-document AES-256-GCM keys before pinning ciphertext to
-            IPFS.
+            Files are encrypted with per-document AES-256-GCM keys, pinned on IPFS, and can be
+            anchored on Ethereum.
           </p>
         </div>
         <Button onClick={openUploadModal}>
@@ -200,18 +315,33 @@ export function DocumentsPage() {
           />
         </div>
 
-        <select
-          value={filters.category}
-          onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value, page: 1 }))}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">All categories</option>
-          {DOCUMENT_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={filters.category}
+            onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value, page: 1 }))}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+          >
+            <option value="">All categories</option>
+            {DOCUMENT_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={filters.sortBy}
+            onChange={(e) => setFilters((prev) => ({ ...prev, sortBy: e.target.value, page: 1 }))}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="title_asc">Title (A-Z)</option>
+            <option value="title_desc">Title (Z-A)</option>
+            <option value="size_desc">Largest First</option>
+            <option value="size_asc">Smallest First</option>
+          </select>
+        </div>
       </div>
 
       {loading ? (
@@ -223,7 +353,8 @@ export function DocumentsPage() {
           <FileLock2 className="mx-auto h-10 w-10 text-slate-400" />
           <h3 className="mt-3 text-base font-semibold text-slate-900">No encrypted documents</h3>
           <p className="mt-1 text-sm text-slate-500">
-            Upload your first identity, education, or financial document to store ciphertext on IPFS.
+            Upload your first identity, education, employment, or financial document to store
+            ciphertext on IPFS.
           </p>
           <Button className="mt-4" onClick={openUploadModal}>
             <Plus className="h-4 w-4" />
@@ -232,73 +363,131 @@ export function DocumentsPage() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {documents.map((doc) => (
-            <div
-              key={doc.id}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900">{doc.title}</h3>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {doc.originalFilename} · {formatFileSize(doc.fileSize)}
-                    </p>
+          {documents.map((doc) => {
+            const isBusy = busyDocId === doc.id;
+            return (
+              <div
+                key={doc.id}
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-semibold text-slate-900">{doc.title}</h3>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {doc.originalFilename} · {formatFileSize(doc.fileSize)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {doc.anchoredOnChain && (
+                        <StatusBadge status="ANCHORED" label="On-Chain" />
+                      )}
+                      <StatusBadge status="ACTIVE" label={doc.category} />
+                    </div>
                   </div>
-                  <StatusBadge status="ACTIVE" label={doc.category} />
+
+                  {doc.description && (
+                    <p className="mt-2 text-xs text-slate-600">{doc.description}</p>
+                  )}
+
+                  <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="font-medium text-slate-500">IPFS CID</dt>
+                      <dd className="flex items-center gap-1.5 font-mono text-slate-800">
+                        <span>{truncateCid(doc.ipfsCid)}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCid(doc)}
+                          title="Copy full IPFS CID"
+                          className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                        >
+                          {copiedId === doc.id ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="font-medium text-slate-500">SHA-256</dt>
+                      <dd className="font-mono text-slate-800">{truncateCid(doc.fileHash, 10, 6)}</dd>
+                    </div>
+                    {doc.anchorTxHash && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="font-medium text-slate-500">Anchor Tx</dt>
+                        <dd className="font-mono text-slate-800">
+                          {truncateAddress(doc.anchorTxHash, 8, 6)}
+                        </dd>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="font-medium text-slate-500">Uploaded</dt>
+                      <dd>{formatDateTime(doc.createdAt)}</dd>
+                    </div>
+                  </dl>
                 </div>
 
-                {doc.description && (
-                  <p className="mt-2 text-xs text-slate-600">{doc.description}</p>
-                )}
-
-                <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="font-medium text-slate-500">IPFS CID</dt>
-                    <dd className="flex items-center gap-1.5 font-mono text-slate-800">
-                      <span>{truncateCid(doc.ipfsCid)}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyCid(doc)}
-                        title="Copy full IPFS CID"
-                        className="rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                      >
-                        {copiedId === doc.id ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="font-medium text-slate-500">SHA-256</dt>
-                    <dd className="font-mono text-slate-800">{truncateCid(doc.fileHash, 10, 6)}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="font-medium text-slate-500">Uploaded</dt>
-                    <dd>{formatDateTime(doc.createdAt)}</dd>
-                  </div>
-                </dl>
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-100 pt-3">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={isBusy && busyAction === 'preview'}
+                    onClick={() => handlePreview(doc)}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Preview
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={isBusy && busyAction === 'download'}
+                    onClick={() => handleDownload(doc)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Download
+                  </Button>
+                  {!doc.anchoredOnChain && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      loading={isBusy && busyAction === 'anchor'}
+                      onClick={() => handleAnchorOnChain(doc)}
+                    >
+                      <Anchor className="h-3.5 w-3.5" />
+                      Anchor
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={isBusy && busyAction === 'verify'}
+                    onClick={() => handleVerifyIntegrity(doc)}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Integrity
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={isBusy && busyAction === 'history'}
+                    onClick={() => handleShowHistory(doc)}
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    History
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setShareTarget(doc)}>
+                    <Share2 className="h-3.5 w-3.5" />
+                    Share
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(doc)}>
+                    <Archive className="h-3.5 w-3.5 text-rose-600" />
+                    <span className="text-rose-600">Archive</span>
+                  </Button>
+                </div>
               </div>
-
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={busyDocId === doc.id}
-                  onClick={() => handleDownload(doc)}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Decrypt & Download
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(doc)}>
-                  <Archive className="h-3.5 w-3.5 text-rose-600" />
-                  <span className="text-rose-600">Archive</span>
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -327,6 +516,121 @@ export function DocumentsPage() {
           </div>
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(previewState)}
+        onClose={closePreview}
+        title={previewState?.title || 'Document Preview'}
+        subtitle={
+          previewState
+            ? `${previewState.filename} · SHA-256: ${truncateCid(previewState.sha256, 10, 6)}`
+            : ''
+        }
+      >
+        {previewState && (
+          <div className="space-y-3">
+            {previewState.mimeType.startsWith('image/') ? (
+              <img
+                src={previewState.blobUrl}
+                alt={previewState.filename}
+                className="max-h-96 w-full rounded-lg border border-slate-200 object-contain"
+              />
+            ) : previewState.mimeType === 'application/pdf' ? (
+              <iframe
+                title={previewState.filename}
+                src={previewState.blobUrl}
+                className="h-96 w-full rounded-lg border border-slate-200"
+              />
+            ) : previewState.textContent !== null ? (
+              <pre className="max-h-96 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800">
+                {previewState.textContent}
+              </pre>
+            ) : (
+              <p className="text-sm text-slate-600">
+                Inline preview is not supported for {previewState.mimeType}. Use Download instead.
+              </p>
+            )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(integrityResult)}
+        onClose={() => setIntegrityResult(null)}
+        title="Cryptographic Integrity Report"
+        subtitle={integrityResult?.title || ''}
+      >
+        {integrityResult && (
+          <div className="space-y-3 text-xs">
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
+              <span className="font-semibold text-slate-700">IPFS & AES-256-GCM Check</span>
+              <StatusBadge
+                status={integrityResult.verified ? 'VERIFIED' : 'FAILURE'}
+                label={integrityResult.verified ? 'SHA-256 MATCH' : 'TAMPERED / MISSING'}
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
+              <span className="font-semibold text-slate-700">On-Chain Hash Anchor</span>
+              <StatusBadge
+                status={integrityResult.onChainAnchored ? 'ANCHORED' : 'PENDING'}
+                label={integrityResult.onChainAnchored ? 'ANCHORED' : 'NOT ANCHORED'}
+              />
+            </div>
+            <dl className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-slate-600">
+              <div className="flex justify-between gap-2">
+                <dt>IPFS Ciphertext Fetch</dt>
+                <dd className="font-semibold text-slate-800">
+                  {integrityResult.ipfsAvailable ? 'Reachable' : 'Unavailable'}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt>Stored SHA-256</dt>
+                <dd className="font-mono text-slate-800">
+                  {truncateCid(integrityResult.fileHash, 12, 8)}
+                </dd>
+              </div>
+              {integrityResult.anchorTxHash && (
+                <div className="flex justify-between gap-2">
+                  <dt>Anchor Tx</dt>
+                  <dd className="font-mono text-slate-800">
+                    {truncateAddress(integrityResult.anchorTxHash, 10, 8)}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(historyState)}
+        onClose={() => setHistoryState(null)}
+        title="Document Access History"
+        subtitle={historyState?.document?.title || ''}
+      >
+        {historyState && (
+          <div className="max-h-80 space-y-2 overflow-y-auto text-xs">
+            {historyState.history.length === 0 ? (
+              <p className="py-4 text-center text-slate-500">No history events recorded.</p>
+            ) : (
+              historyState.history.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-2.5"
+                >
+                  <div>
+                    <p className="font-semibold text-slate-900">{entry.action}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {entry.actorEmail || entry.actorRole} · {formatDateTime(entry.createdAt)}
+                    </p>
+                  </div>
+                  <StatusBadge status={entry.status} />
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         isOpen={uploadOpen}
@@ -409,6 +713,7 @@ export function DocumentsPage() {
               Cancel
             </Button>
             <Button type="submit" loading={uploading}>
+              <CheckCircle2 className="h-4 w-4" />
               Encrypt & Pin to IPFS
             </Button>
           </div>
@@ -439,6 +744,19 @@ export function DocumentsPage() {
           </Button>
         </div>
       </Modal>
+
+      <ShareConsentModal
+        isOpen={Boolean(shareTarget)}
+        resourceType="DOCUMENT"
+        resource={shareTarget}
+        onClose={() => setShareTarget(null)}
+        onCreated={() =>
+          setBanner({
+            type: 'success',
+            message: `Granted time-bound access for "${shareTarget?.title}". Manage shares under Consent Shares.`,
+          })
+        }
+      />
     </div>
   );
 }

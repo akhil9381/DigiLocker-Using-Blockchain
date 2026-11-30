@@ -11,6 +11,7 @@ const {
   uploadDocumentSchema,
   listDocumentsSchema,
   documentIdParamSchema,
+  anchorDocumentSchema,
 } = require('../validators/document.validator');
 
 const router = express.Router();
@@ -25,7 +26,15 @@ router.post(
 );
 router.get('/', validate(listDocumentsSchema), documentController.list);
 router.get('/:id', validate(documentIdParamSchema), documentController.getById);
+router.get('/:id/preview', validate(documentIdParamSchema), documentController.preview);
 router.get('/:id/download', validate(documentIdParamSchema), documentController.download);
+router.post('/:id/anchor', validate(anchorDocumentSchema), documentController.anchor);
+router.get(
+  '/:id/verify-integrity',
+  validate(documentIdParamSchema),
+  documentController.verifyIntegrity
+);
+router.get('/:id/history', validate(documentIdParamSchema), documentController.getHistory);
 router.delete('/:id', validate(documentIdParamSchema), documentController.archive);
 
 module.exports = router;

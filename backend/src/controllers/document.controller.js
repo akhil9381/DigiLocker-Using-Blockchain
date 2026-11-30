@@ -4,9 +4,20 @@ const documentService = require('../services/document.service');
 const ApiResponse = require('../utils/ApiResponse');
 
 function sanitizeDownloadFilename(name) {
-  return String(name || 'document')
-    .replace(/["\r\n\\/]/g, '_')
-    .trim() || 'document';
+  return (
+    String(name || 'document')
+      .replace(/["\r\n\\/]/g, '_')
+      .trim() || 'document'
+  );
+}
+
+function sendDecryptedDocument(res, result, disposition) {
+  const safeFilename = sanitizeDownloadFilename(result.filename);
+  res.setHeader('Content-Type', result.mimeType);
+  res.setHeader('Content-Disposition', `${disposition}; filename="${safeFilename}"`);
+  res.setHeader('X-Document-SHA256', result.fileHash);
+  res.setHeader('X-IPFS-CID', result.ipfsCid);
+  return res.status(200).send(result.buffer);
 }
 
 async function upload(req, res, next) {
@@ -72,14 +83,71 @@ async function download(req, res, next) {
       documentId: req.params.id,
       req,
     });
+    return sendDecryptedDocument(res, result, 'attachment');
+  } catch (err) {
+    return next(err);
+  }
+}
 
-    const safeFilename = sanitizeDownloadFilename(result.filename);
-    res.setHeader('Content-Type', result.mimeType);
-    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
-    res.setHeader('X-Document-SHA256', result.fileHash);
-    res.setHeader('X-IPFS-CID', result.ipfsCid);
+async function preview(req, res, next) {
+  try {
+    const result = await documentService.previewDocument({
+      user: req.user,
+      documentId: req.params.id,
+      req,
+    });
+    return sendDecryptedDocument(res, result, 'inline');
+  } catch (err) {
+    return next(err);
+  }
+}
 
-    return res.status(200).send(result.buffer);
+async function anchor(req, res, next) {
+  try {
+    const document = await documentService.anchorDocumentOnChain({
+      user: req.user,
+      documentId: req.params.id,
+      txHash: req.body.txHash,
+      req,
+    });
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Document integrity hash anchored on blockchain',
+      data: { document },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function verifyIntegrity(req, res, next) {
+  try {
+    const verification = await documentService.verifyDocumentIntegrity({
+      user: req.user,
+      documentId: req.params.id,
+      req,
+    });
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Document integrity verification completed',
+      data: verification,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function getHistory(req, res, next) {
+  try {
+    const result = await documentService.getDocumentHistory({
+      user: req.user,
+      documentId: req.params.id,
+    });
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Document access history retrieved',
+      data: result,
+    });
   } catch (err) {
     return next(err);
   }
@@ -108,5 +176,9 @@ module.exports = {
   list,
   getById,
   download,
+  preview,
+  anchor,
+  verifyIntegrity,
+  getHistory,
   archive,
 };

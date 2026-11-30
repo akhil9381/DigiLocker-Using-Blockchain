@@ -42,6 +42,41 @@ async function me(req, res, next) {
   }
 }
 
+async function updateProfile(req, res, next) {
+  try {
+    const user = await authService.updateProfile({
+      userId: req.user.id,
+      updates: req.body,
+      req,
+    });
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Profile updated successfully',
+      data: { user },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function changePassword(req, res, next) {
+  try {
+    await authService.changePassword({
+      userId: req.user.id,
+      currentPassword: req.body.currentPassword,
+      newPassword: req.body.newPassword,
+      req,
+    });
+    return ApiResponse.success(res, {
+      statusCode: 200,
+      message: 'Password changed successfully',
+      data: { updated: true },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function requestWalletChallenge(req, res, next) {
   try {
     const challenge = await authService.generateWalletChallenge(req.user.id);
@@ -77,6 +112,8 @@ module.exports = {
   register,
   login,
   me,
+  updateProfile,
+  changePassword,
   requestWalletChallenge,
   linkWallet,
 };

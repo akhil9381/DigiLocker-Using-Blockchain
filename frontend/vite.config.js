@@ -19,5 +19,16 @@ export default defineConfig({
   },
   build: {
     target: 'esnext',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-ethers': ['ethers'],
+          'vendor-zkp': ['snarkjs'],
+          'vendor-qr': ['qrcode', 'jsqr'],
+          'vendor-icons': ['lucide-react'],
+        },
+      },
+    },
   },
 });

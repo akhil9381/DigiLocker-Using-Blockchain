@@ -17,10 +17,12 @@ export function WalletLinkCard() {
     isCorrectNetwork,
     connecting,
     connectWallet,
+    switchNetwork,
     signMessage,
   } = useWallet();
 
   const [linking, setLinking] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   async function handleConnectAndLink() {
@@ -43,6 +45,25 @@ export function WalletLinkCard() {
       });
     } finally {
       setLinking(false);
+    }
+  }
+
+  async function handleSwitchNetwork() {
+    setFeedback(null);
+    setSwitching(true);
+    try {
+      const nextChainId = await switchNetwork();
+      setFeedback({
+        type: 'success',
+        message: `MetaMask switched to ${EXPECTED_NETWORK_NAME} (chain ID ${nextChainId}).`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: extractApiErrorMessage(err, 'Failed to switch MetaMask network'),
+      });
+    } finally {
+      setSwitching(false);
     }
   }
 
@@ -90,11 +111,21 @@ export function WalletLinkCard() {
       )}
 
       {account && !isCorrectNetwork && (
-        <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          Connected to chain ID {chainId}. Expected {EXPECTED_NETWORK_NAME} (chain ID{' '}
-          {EXPECTED_CHAIN_ID}).
-        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            Connected to chain ID {chainId}. Expected {EXPECTED_NETWORK_NAME} (chain ID{' '}
+            {EXPECTED_CHAIN_ID}).
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={switching}
+            onClick={handleSwitchNetwork}
+          >
+            Switch / Add Network
+          </Button>
+        </div>
       )}
 
       {isLinked && addressMatches && (

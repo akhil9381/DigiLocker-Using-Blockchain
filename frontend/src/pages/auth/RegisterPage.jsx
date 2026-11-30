@@ -18,6 +18,7 @@ export function RegisterPage() {
     role: ROLES.USER,
     institutionName: '',
     institutionRegistrationId: '',
+    organizationName: '',
   });
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +70,9 @@ export function RegisterPage() {
         if (form.institutionRegistrationId.trim()) {
           payload.institutionRegistrationId = form.institutionRegistrationId.trim();
         }
+      }
+      if (form.role === ROLES.VERIFIER && form.organizationName.trim()) {
+        payload.organizationName = form.organizationName.trim();
       }
 
       const createdUser = await register(payload);
@@ -167,6 +171,30 @@ export function RegisterPage() {
                 className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
               />
             </div>
+
+            <p className="text-[11px] text-indigo-800">
+              Note: New issuers require Administrator & on-chain `IssuerRegistry` approval before
+              issuing credentials.
+            </p>
+          </div>
+        )}
+
+        {form.role === ROLES.VERIFIER && (
+          <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-3">
+            <label
+              htmlFor="organizationName"
+              className="block text-xs font-semibold uppercase tracking-wide text-violet-900"
+            >
+              Organization / Company Name
+            </label>
+            <input
+              id="organizationName"
+              type="text"
+              value={form.organizationName}
+              onChange={(e) => updateField('organizationName', e.target.value)}
+              placeholder="Acme Tech Recruiters"
+              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
           </div>
         )}
 

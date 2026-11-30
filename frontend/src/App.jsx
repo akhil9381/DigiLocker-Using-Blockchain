@@ -8,9 +8,23 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { UserDashboard } from './pages/user/UserDashboard';
 import { DocumentsPage } from './pages/user/DocumentsPage';
+import { CredentialsPage } from './pages/user/CredentialsPage';
+import { ConsentSharesPage } from './pages/user/ConsentSharesPage';
+import { UserRequestsPage } from './pages/user/UserRequestsPage';
 import { IssuerDashboard } from './pages/issuer/IssuerDashboard';
+import { IssueCredentialPage } from './pages/issuer/IssueCredentialPage';
 import { VerifierDashboard } from './pages/verifier/VerifierDashboard';
+import { VerifyProofPage } from './pages/verifier/VerifyProofPage';
+import { SharedAccessPage } from './pages/verifier/SharedAccessPage';
+import { VerifierRequestsPage } from './pages/verifier/VerifierRequestsPage';
+import { QrScannerPage } from './pages/verifier/QrScannerPage';
+import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { AdminIssuersPage } from './pages/admin/AdminIssuersPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminMonitoringPage } from './pages/admin/AdminMonitoringPage';
 import { AuditLogsPage } from './pages/shared/AuditLogsPage';
+import { NotificationsPage } from './pages/shared/NotificationsPage';
+import { ProfilePage } from './pages/shared/ProfilePage';
 import { NotFoundPage } from './pages/shared/NotFoundPage';
 import { ROLE_HOME_ROUTES, ROLES } from './utils/constants';
 
@@ -39,18 +53,35 @@ export function App() {
               <Route element={<DashboardLayout />}>
                 <Route path="/user/dashboard" element={<UserDashboard />} />
                 <Route path="/user/documents" element={<DocumentsPage />} />
+                <Route path="/user/credentials" element={<CredentialsPage />} />
+                <Route path="/user/requests" element={<UserRequestsPage />} />
+                <Route path="/user/consents" element={<ConsentSharesPage />} />
               </Route>
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={[ROLES.ISSUER]} />}>
               <Route element={<DashboardLayout />}>
                 <Route path="/issuer/dashboard" element={<IssuerDashboard />} />
+                <Route path="/issuer/credentials" element={<IssueCredentialPage />} />
               </Route>
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={[ROLES.VERIFIER]} />}>
               <Route element={<DashboardLayout />}>
                 <Route path="/verifier/dashboard" element={<VerifierDashboard />} />
+                <Route path="/verifier/requests" element={<VerifierRequestsPage />} />
+                <Route path="/verifier/verify" element={<VerifyProofPage />} />
+                <Route path="/verifier/qr-verify" element={<QrScannerPage />} />
+                <Route path="/verifier/shares" element={<SharedAccessPage />} />
+              </Route>
+            </Route>
+
+            <Route element={<ProtectedRoute allowedRoles={[ROLES.ADMIN]} />}>
+              <Route element={<DashboardLayout />}>
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/issuers" element={<AdminIssuersPage />} />
+                <Route path="/admin/users" element={<AdminUsersPage />} />
+                <Route path="/admin/monitoring" element={<AdminMonitoringPage />} />
               </Route>
             </Route>
 
@@ -63,6 +94,8 @@ export function App() {
             >
               <Route element={<DashboardLayout />}>
                 <Route path="/audit" element={<AuditLogsPage />} />
+                <Route path="/notifications" element={<NotificationsPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>
 

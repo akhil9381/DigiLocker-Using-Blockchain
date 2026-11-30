@@ -1,24 +1,43 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileLock2, KeyRound, ScrollText, Shield } from 'lucide-react';
+import { Bell, ClipboardCheck, FileLock2, KeyRound, ScrollText, Shield } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import * as documentService from '../../services/document.service';
+import * as credentialService from '../../services/credential.service';
+import * as consentService from '../../services/consent.service';
+import * as verificationRequestService from '../../services/verificationRequest.service';
+import * as notificationService from '../../services/notification.service';
 import { WalletLinkCard } from '../../components/common/WalletLinkCard';
 
 export function UserDashboard() {
   const { user } = useAuth();
-  const [docCount, setDocCount] = useState(null);
+  const [stats, setStats] = useState({
+    documents: null,
+    credentials: null,
+    consents: null,
+    pendingRequests: null,
+    unreadNotifications: null,
+  });
 
   useEffect(() => {
     let active = true;
-    documentService
-      .listDocuments({ limit: 1 })
-      .then((res) => {
-        if (active) setDocCount(res.pagination?.total ?? 0);
-      })
-      .catch(() => {
-        if (active) setDocCount(null);
+    Promise.allSettled([
+      documentService.listDocuments({ limit: 1 }),
+      credentialService.listCredentials({ status: 'ACTIVE', limit: 1 }),
+      consentService.listConsents({ status: 'ACTIVE', limit: 1 }),
+      verificationRequestService.listVerificationRequests({ status: 'PENDING', limit: 1 }),
+      notificationService.listNotifications({ limit: 1, unreadOnly: 'true' }),
+    ]).then(([docs, creds, consents, reqs, notifs]) => {
+      if (!active) return;
+      setStats({
+        documents: docs.status === 'fulfilled' ? (docs.value.pagination?.total ?? 0) : 0,
+        credentials: creds.status === 'fulfilled' ? (creds.value.pagination?.total ?? 0) : 0,
+        consents: consents.status === 'fulfilled' ? (consents.value.pagination?.total ?? 0) : 0,
+        pendingRequests: reqs.status === 'fulfilled' ? (reqs.value.pagination?.total ?? 0) : 0,
+        unreadNotifications:
+          notifs.status === 'fulfilled' ? (notifs.value.unreadCount ?? 0) : 0,
       });
+    });
 
     return () => {
       active = false;
@@ -30,58 +49,114 @@ export function UserDashboard() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Citizen Vault Dashboard</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Welcome, {user?.fullName}. Manage your encrypted identity documents, credentials, and
-          privacy-preserving proofs.
+          Welcome, {user?.fullName}. Manage encrypted documents, on-chain credentials, QR
+          references, incoming verification requests, and Zero-Knowledge Proofs.
         </p>
       </div>
 
       <WalletLinkCard />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           to="/user/documents"
           className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
         >
           <div className="flex items-center justify-between">
             <FileLock2 className="h-6 w-6 text-indigo-600" />
-            {docCount !== null && (
+            {stats.documents !== null && (
               <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                {docCount} stored
+                {stats.documents} stored
               </span>
             )}
           </div>
           <h3 className="mt-3 text-base font-semibold text-slate-900">Encrypted Documents</h3>
           <p className="mt-1 text-xs text-slate-600">
-            Upload, decrypt, and verify AES-256-GCM documents pinned on IPFS.
+            Preview, decrypt, verify integrity, and anchor AES-256-GCM documents on-chain.
           </p>
         </Link>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <KeyRound className="h-6 w-6 text-indigo-600" />
-          <h3 className="mt-3 text-base font-semibold text-slate-900">ZKP Credentials</h3>
+        <Link
+          to="/user/credentials"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
+        >
+          <div className="flex items-center justify-between">
+            <KeyRound className="h-6 w-6 text-indigo-600" />
+            {stats.credentials !== null && (
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                {stats.credentials} active
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 text-base font-semibold text-slate-900">Verifiable Credentials</h3>
           <p className="mt-1 text-xs text-slate-600">
-            Browser-side Groth16 proof generation and credential wallet arrive in Phases 4 & 5.
+            Generate QR verification codes, inspect claims, and generate 4 types of ZKP proofs.
           </p>
-        </div>
+        </Link>
+
+        <Link
+          to="/user/requests"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
+        >
+          <div className="flex items-center justify-between">
+            <ClipboardCheck className="h-6 w-6 text-indigo-600" />
+            {stats.pendingRequests !== null && (
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                {stats.pendingRequests} pending
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 text-base font-semibold text-slate-900">Verification Requests</h3>
+          <p className="mt-1 text-xs text-slate-600">
+            Review verifier requests and respond with Zero-Knowledge Proofs or selective consent.
+          </p>
+        </Link>
+
+        <Link
+          to="/user/consents"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
+        >
+          <div className="flex items-center justify-between">
+            <ScrollText className="h-6 w-6 text-indigo-600" />
+            {stats.consents !== null && (
+              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                {stats.consents} active
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 text-base font-semibold text-slate-900">Consent & Sharing</h3>
+          <p className="mt-1 text-xs text-slate-600">
+            Grant time-bound verifier access, pick exact attributes, and revoke anytime.
+          </p>
+        </Link>
+
+        <Link
+          to="/notifications"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
+        >
+          <div className="flex items-center justify-between">
+            <Bell className="h-6 w-6 text-indigo-600" />
+            {stats.unreadNotifications !== null && (
+              <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                {stats.unreadNotifications} unread
+              </span>
+            )}
+          </div>
+          <h3 className="mt-3 text-base font-semibold text-slate-900">Notifications</h3>
+          <p className="mt-1 text-xs text-slate-600">
+            Stay updated when institutions issue credentials or verifiers request access.
+          </p>
+        </Link>
 
         <Link
           to="/audit"
           className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
         >
-          <ScrollText className="h-6 w-6 text-indigo-600" />
-          <h3 className="mt-3 text-base font-semibold text-slate-900">Your Audit Trail</h3>
+          <Shield className="h-6 w-6 text-indigo-600" />
+          <h3 className="mt-3 text-base font-semibold text-slate-900">Audit & ZKP History</h3>
           <p className="mt-1 text-xs text-slate-600">
-            Review login, document vault, wallet linking, and verification history.
+            Review every document access, anchor transaction, consent grant, and verification log.
           </p>
         </Link>
-      </div>
-
-      <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4 text-xs text-indigo-900">
-        <Shield className="h-5 w-5 shrink-0 text-indigo-600" />
-        <span>
-          Your session is authenticated with RBAC (<span className="font-mono">{user?.role}</span>
-          ), and account actions are recorded in the audit log.
-        </span>
       </div>
     </div>
   );

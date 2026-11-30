@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ROLE_HOME_ROUTES, ROLES, SELF_REGISTER_ROLES } from '../utils/constants';
+import {
+  CREDENTIAL_TYPES,
+  DOCUMENT_CATEGORIES,
+  ROLE_HOME_ROUTES,
+  ROLES,
+  SELF_REGISTER_ROLES,
+} from '../utils/constants';
 import { formatDateTime, formatFileSize, truncateAddress, truncateCid } from '../utils/formatters';
 import { validateEmail, validatePassword } from '../utils/validators';
 
@@ -44,5 +50,13 @@ describe('frontend utilities and role constants', () => {
       'bafybeigdy...5fbzdi'
     );
     expect(truncateCid('')).toBe('—');
+  });
+
+  it('includes employment documents, marksheet/enrollment credentials, and admin console route', () => {
+    expect(ROLE_HOME_ROUTES.ADMIN).toBe('/admin/dashboard');
+    expect(DOCUMENT_CATEGORIES).toContain('EMPLOYMENT');
+    const credTypeValues = CREDENTIAL_TYPES.map((t) => t.value);
+    expect(credTypeValues).toContain('MARKSHEET');
+    expect(credTypeValues).toContain('ENROLLMENT_CERTIFICATE');
   });
 });

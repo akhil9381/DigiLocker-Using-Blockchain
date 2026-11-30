@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
+    "seed:admin": "node scripts/seed-admin.js",
     "test": "jest --runInBand"
   },
   "jest": {
@@ -25,6 +26,7 @@
     "mongoose": "^8.5.0",
     "multer": "^1.4.5-lts.1",
     "pino": "^9.3.1",
+    "poseidon-lite": "^0.3.0",
     "snarkjs": "^0.7.4",
     "zod": "^3.23.8"
   },

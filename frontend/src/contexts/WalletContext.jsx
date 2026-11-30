@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useState } from 'react';
 import { ethers } from 'ethers';
+import { ensureExpectedChain } from '../services/contract.service';
 import { EXPECTED_CHAIN_ID } from '../utils/constants';
 
 export const WalletContext = createContext(null);
@@ -66,6 +67,19 @@ export function WalletProvider({ children }) {
     setError(null);
   }, []);
 
+  const switchNetwork = useCallback(async () => {
+    if (!hasProvider) {
+      throw new Error('MetaMask extension was not detected.');
+    }
+    setError(null);
+    await ensureExpectedChain(EXPECTED_CHAIN_ID);
+    const provider = new ethers.BrowserProvider(window.ethereum);
+    const network = await provider.getNetwork();
+    const numericId = Number(network.chainId);
+    setChainId(numericId);
+    return numericId;
+  }, [hasProvider]);
+
   const signMessage = useCallback(
     async (message) => {
       if (!hasProvider) {
@@ -90,6 +104,7 @@ export function WalletProvider({ children }) {
         error,
         connectWallet,
         disconnectWallet,
+        switchNetwork,
         signMessage,
       }}
     >

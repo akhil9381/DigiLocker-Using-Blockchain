@@ -5,6 +5,7 @@ const mongoose = require('mongoose');
 const DOCUMENT_CATEGORIES = Object.freeze([
   'IDENTITY',
   'EDUCATION',
+  'EMPLOYMENT',
   'FINANCIAL',
   'MEDICAL',
   'LEGAL',
@@ -89,6 +90,21 @@ const documentSchema = new mongoose.Schema(
       type: encryptionMetadataSchema,
       required: true,
       select: false,
+    },
+    anchoredOnChain: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    anchorTxHash: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      default: null,
+    },
+    anchoredAt: {
+      type: Date,
+      default: null,
     },
     status: {
       type: String,

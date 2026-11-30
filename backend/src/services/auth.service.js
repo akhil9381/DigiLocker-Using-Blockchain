@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { ethers } = require('ethers');
 const env = require('../config/env');
-const { User, ROLES } = require('../models/User');
+const { User, ROLES, ISSUER_APPROVAL_STATUS } = require('../models/User');
 const ApiError = require('../utils/ApiError');
 const { recordAudit } = require('./audit.service');
 
@@ -40,6 +40,10 @@ async function register(payload, req = null) {
     email: payload.email,
     passwordHash,
     role: payload.role,
+    issuerApprovalStatus:
+      payload.role === ROLES.ISSUER
+        ? ISSUER_APPROVAL_STATUS.PENDING
+        : ISSUER_APPROVAL_STATUS.NOT_APPLICABLE,
   };
 
   if (payload.role === ROLES.ISSUER) {
@@ -47,6 +51,10 @@ async function register(payload, req = null) {
     if (payload.institutionRegistrationId) {
       userData.institutionRegistrationId = payload.institutionRegistrationId;
     }
+  }
+
+  if (payload.organizationName) {
+    userData.organizationName = payload.organizationName;
   }
 
   const user = await User.create(userData);
@@ -135,6 +143,83 @@ async function getProfile(userId) {
     throw new ApiError(404, 'User not found', 'USER_NOT_FOUND');
   }
   return user.toJSON();
+}
+
+async function updateProfile({ userId, updates, req = null }) {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new ApiError(404, 'User not found', 'USER_NOT_FOUND');
+  }
+
+  const allowedKeys = ['fullName', 'phone', 'bio', 'organizationName'];
+  if (user.role === ROLES.ISSUER) {
+    allowedKeys.push('institutionName', 'institutionRegistrationId');
+  }
+
+  const updatedFields = [];
+  for (const key of allowedKeys) {
+    if (updates[key] !== undefined) {
+      user[key] = updates[key];
+      updatedFields.push(key);
+    }
+  }
+
+  await user.save();
+
+  await recordAudit({
+    actor: user,
+    action: 'PROFILE_UPDATED',
+    resourceType: 'USER',
+    resourceId: user._id.toString(),
+    status: 'SUCCESS',
+    metadata: { updatedFields },
+    req,
+  });
+
+  return user.toJSON();
+}
+
+async function changePassword({ userId, currentPassword, newPassword, req = null }) {
+  const user = await User.findById(userId).select('+passwordHash');
+  if (!user) {
+    throw new ApiError(404, 'User not found', 'USER_NOT_FOUND');
+  }
+
+  const matches = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!matches) {
+    await recordAudit({
+      actor: user,
+      action: 'AUTH_PASSWORD_CHANGE_FAILED',
+      resourceType: 'USER',
+      resourceId: user._id.toString(),
+      status: 'FAILURE',
+      metadata: { reason: 'INVALID_CURRENT_PASSWORD' },
+      req,
+    });
+    throw new ApiError(401, 'Current password is incorrect', 'INVALID_CREDENTIALS');
+  }
+
+  if (currentPassword === newPassword) {
+    throw new ApiError(
+      400,
+      'New password must differ from current password',
+      'PASSWORD_UNCHANGED'
+    );
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  await user.save();
+
+  await recordAudit({
+    actor: user,
+    action: 'AUTH_PASSWORD_CHANGED',
+    resourceType: 'USER',
+    resourceId: user._id.toString(),
+    status: 'SUCCESS',
+    req,
+  });
+
+  return { updated: true };
 }
 
 async function generateWalletChallenge(userId) {
@@ -235,6 +320,8 @@ module.exports = {
   register,
   login,
   getProfile,
+  updateProfile,
+  changePassword,
   generateWalletChallenge,
   linkWallet,
 };
