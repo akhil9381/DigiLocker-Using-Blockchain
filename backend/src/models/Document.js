@@ -17,6 +17,11 @@ const DOCUMENT_STATUS = Object.freeze({
   ARCHIVED: 'ARCHIVED',
 });
 
+const DOCUMENT_SOURCES = Object.freeze({
+  HOLDER_UPLOADED: 'HOLDER_UPLOADED',
+  ISSUER_ISSUED: 'ISSUER_ISSUED',
+});
+
 const encryptionMetadataSchema = new mongoose.Schema(
   {
     algorithm: { type: String, required: true, default: 'aes-256-gcm' },
@@ -112,6 +117,32 @@ const documentSchema = new mongoose.Schema(
       default: DOCUMENT_STATUS.ACTIVE,
       index: true,
     },
+    source: {
+      type: String,
+      enum: Object.values(DOCUMENT_SOURCES),
+      default: DOCUMENT_SOURCES.HOLDER_UPLOADED,
+      index: true,
+    },
+    issuerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    issuerName: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    credentialId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Credential',
+      default: null,
+    },
+    documentRequestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DocumentRequest',
+      default: null,
+    },
     archivedAt: {
       type: Date,
       default: null,
@@ -132,6 +163,7 @@ const documentSchema = new mongoose.Schema(
 );
 
 documentSchema.index({ ownerId: 1, status: 1, createdAt: -1 });
+documentSchema.index({ ownerId: 1, source: 1, status: 1, createdAt: -1 });
 
 const Document = mongoose.model('Document', documentSchema);
 
@@ -139,4 +171,5 @@ module.exports = {
   Document,
   DOCUMENT_CATEGORIES,
   DOCUMENT_STATUS,
+  DOCUMENT_SOURCES,
 };

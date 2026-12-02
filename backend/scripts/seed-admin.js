@@ -38,14 +38,12 @@ async function seedAdmin() {
   await disconnectDB();
 }
 
-seedAdmin()
-  .then(() => process.exit(0))
-  .catch(async (err) => {
-    console.error('[seed:admin] Failed:', err.message);
-    try {
-      await disconnectDB();
-    } catch {
-      // Ignore disconnect cleanup error
-    }
-    process.exit(1);
-  });
+seedAdmin().catch(async (err) => {
+  console.error('[seed:admin] Failed:', err.message);
+  try {
+    await disconnectDB();
+  } catch {
+    // Ignore disconnect cleanup error
+  }
+  process.exitCode = 1;
+});

@@ -18,6 +18,25 @@ const ISSUER_APPROVAL_STATUS = Object.freeze({
   NOT_APPLICABLE: 'NOT_APPLICABLE',
 });
 
+const INSTITUTION_TYPES = Object.freeze([
+  'UNIVERSITY',
+  'COLLEGE',
+  'GOVERNMENT',
+  'EMPLOYER',
+  'ORGANIZATION',
+  'OTHER',
+]);
+
+const authorizedPersonnelSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
+    email: { type: String, required: true, trim: true, lowercase: true },
+    roleTitle: { type: String, trim: true, maxlength: 100, default: 'Verification Officer' },
+    active: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -67,6 +86,19 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 100,
+    },
+    institutionType: {
+      type: String,
+      enum: INSTITUTION_TYPES,
+      default: undefined,
+    },
+    authorizedDocumentTypes: {
+      type: [String],
+      default: undefined,
+    },
+    authorizedPersonnel: {
+      type: [authorizedPersonnelSchema],
+      default: [],
     },
     organizationName: {
       type: String,
@@ -135,4 +167,5 @@ module.exports = {
   ROLES,
   SELF_REGISTER_ROLES,
   ISSUER_APPROVAL_STATUS,
+  INSTITUTION_TYPES,
 };

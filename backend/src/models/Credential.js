@@ -189,6 +189,11 @@ const credentialSchema = new mongoose.Schema(
       ref: 'Document',
       default: null,
     },
+    documentRequestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DocumentRequest',
+      default: undefined,
+    },
   },
   {
     timestamps: true,
@@ -207,6 +212,10 @@ const credentialSchema = new mongoose.Schema(
 
 credentialSchema.index({ subjectId: 1, status: 1, createdAt: -1 });
 credentialSchema.index({ issuerId: 1, status: 1, createdAt: -1 });
+credentialSchema.index(
+  { documentRequestId: 1 },
+  { unique: true, partialFilterExpression: { documentRequestId: { $type: 'objectId' } } }
+);
 
 const Credential = mongoose.model('Credential', credentialSchema);
 

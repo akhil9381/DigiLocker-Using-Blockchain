@@ -50,6 +50,9 @@ export function CredentialCard({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {credential.documentRequestId && (
+              <StatusBadge status="ISSUER_ISSUED" label="Issuer Issued" />
+            )}
             {credential.issuerSignature && (
               <StatusBadge status="VERIFIED" label="Signed" />
             )}

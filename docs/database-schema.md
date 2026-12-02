@@ -10,7 +10,7 @@ All collections reside in database `digilocker_zkp` (Docker MongoDB mapped to ho
   - `role` (`'USER' | 'ISSUER' | 'VERIFIER' | 'ADMIN'`, indexed)
   - `walletAddress` (String, lowercase, unique sparse index)
   - `walletNonce` (String, `select: false`)
-  - `institutionName`, `institutionRegistrationId` (Issuer metadata)
+  - `institutionName`, `institutionRegistrationId`, `institutionType`, `authorizedDocumentTypes` (`[String]`), `authorizedPersonnel` (`[{ name, email, roleTitle, active }]`) (Issuer metadata)
   - `organizationName` (Verifier/organization name)
   - `phone`, `bio` (Optional profile details)
   - `issuerApprovalStatus` (`'PENDING' | 'APPROVED' | 'REJECTED' | 'NOT_APPLICABLE'`, indexed)
@@ -27,7 +27,9 @@ All collections reside in database `digilocker_zkp` (Docker MongoDB mapped to ho
   - `encryption` (`{ algorithm, iv, authTag, wrappedDek, keyIv, keyAuthTag }`, `select: false`)
   - `anchoredOnChain` (Boolean, indexed), `anchorTxHash` (String), `anchoredAt` (Date)
   - `status` (`'ACTIVE' | 'ARCHIVED'`, indexed), `archivedAt` (Date)
-- **Indexes:** `{ ownerId: 1, status: 1, createdAt: -1 }`
+  - `source` (`'HOLDER_UPLOADED' | 'ISSUER_ISSUED'`, default `'HOLDER_UPLOADED'`, indexed)
+  - `issuerId` (ObjectId ref `User`), `issuerName` (String), `credentialId` (ObjectId ref `Credential`), `documentRequestId` (ObjectId ref `DocumentRequest`)
+- **Indexes:** `{ ownerId: 1, status: 1, createdAt: -1 }`, `{ ownerId: 1, source: 1, status: 1, createdAt: -1 }`
 
 ## 3. `credentials` (`Credential`)
 - **Fields:**
@@ -43,7 +45,7 @@ All collections reside in database `digilocker_zkp` (Docker MongoDB mapped to ho
   - `attachmentIpfsCid`, `attachmentFilename`, `attachmentMimeType`, `attachmentFileHash`, `attachmentEncryption` (`select: false`)
   - `issuanceTxHash` (indexed — non-unique to support batch transactions), `revocationTxHash`, `revocationReason`
   - `status` (`'ACTIVE' | 'REVOKED' | 'EXPIRED'`, indexed), `issuedAt`, `expiresAt`, `revokedAt`
-  - `linkedDocumentId` (ObjectId ref `Document`)
+  - `linkedDocumentId` (ObjectId ref `Document`), `documentRequestId` (ObjectId ref `DocumentRequest`, partial unique index on `ObjectId`)
 - **Indexes:** `{ subjectId: 1, status: 1, createdAt: -1 }`, `{ issuerId: 1, status: 1, createdAt: -1 }`
 
 ## 4. `consentshares` (`ConsentShare`)
@@ -76,7 +78,7 @@ All collections reside in database `digilocker_zkp` (Docker MongoDB mapped to ho
 ## 7. `notifications` (`Notification`)
 - **Fields:**
   - `recipientId` (ObjectId ref `User`, indexed)
-  - `type` (`'VERIFICATION_REQUEST' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED' | 'CONSENT_GRANTED' | 'CONSENT_REVOKED' | 'CREDENTIAL_ISSUED' | 'CREDENTIAL_REVOKED' | 'ISSUER_APPROVED' | 'ISSUER_REJECTED' | 'SYSTEM'`)
+  - `type` (`'VERIFICATION_REQUEST' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED' | 'DOC_REQUEST_SUBMITTED' | 'DOC_REQUEST_RECEIVED' | 'DOC_REQUEST_UNDER_REVIEW' | 'DOC_REQUEST_INFO_REQUIRED' | 'DOC_REQUEST_INFO_SUBMITTED' | 'DOC_REQUEST_APPROVED' | 'DOC_REQUEST_REJECTED' | 'DOC_REQUEST_ISSUED' | 'DOC_REQUEST_CANCELLED' | 'CONSENT_GRANTED' | 'CONSENT_REVOKED' | 'CREDENTIAL_ISSUED' | 'CREDENTIAL_REVOKED' | 'ISSUER_APPROVED' | 'ISSUER_REJECTED' | 'SYSTEM'`)
   - `title`, `message`, `resourceType`, `resourceId`, `read` (Boolean, indexed), `readAt`
 - **Indexes:** `{ recipientId: 1, read: 1, createdAt: -1 }`
 
@@ -85,3 +87,19 @@ All collections reside in database `digilocker_zkp` (Docker MongoDB mapped to ho
   - `actorId` (ObjectId ref `User`, indexed), `actorEmail`, `actorRole`
   - `action` (indexed), `resourceType`, `resourceId`, `status` (`'SUCCESS' | 'FAILURE'`, indexed)
   - `metadata` (Mixed), `txHash` (indexed/nullable), `ipAddress`, `userAgent`, `createdAt`
+
+## 9. `documentrequests` (`DocumentRequest`)
+- **Fields:**
+  - `requestId` (`DOCREQ-YYYY-XXXXXXXX`, unique uppercase)
+  - `holderId` (ObjectId ref `User`, indexed), `issuerId` (ObjectId ref `User`, indexed)
+  - `documentCategory`, `documentType` (indexed), `description`
+  - `encryptedDetails` (`{ ciphertext, encryption }`, `select: false` — AES-256-GCM encrypted `identificationDetails` & `supportingInformation` with `requestId` AAD)
+  - `primaryIdentifierMasked` (String), `lookupHashes` (`[String]`, `select: false` — HMAC-SHA256 digests for indexed search without plaintext PII)
+  - `status` (`'PENDING' | 'UNDER_REVIEW' | 'ADDITIONAL_INFO_REQUIRED' | 'APPROVED' | 'REJECTED' | 'ISSUED' | 'CANCELLED'`, indexed)
+  - `issuerRemarks`, `additionalInfoRequested`, `holderResponseNote`
+  - `assignedPersonnel` (`{ name, email, roleTitle, assignedAt }`)
+  - `verificationChecklist` (`{ recordsChecked, identityConfirmed, verifiedBy, verifiedAt, notes }`)
+  - `statusHistory` (`[{ status, changedBy, changedByRole, remark, timestamp }]`)
+  - `issuedCredentialId` (ObjectId ref `Credential`), `issuedDocumentId` (ObjectId ref `Document`)
+  - `reviewedAt`, `issuedAt`, `cancelledAt`, `createdAt`, `updatedAt`
+- **Indexes:** `{ holderId: 1, status: 1, createdAt: -1 }`, `{ issuerId: 1, status: 1, createdAt: -1 }`, `{ issuerId: 1, documentType: 1, status: 1 }`, `{ lookupHashes: 1 }`

@@ -2,7 +2,8 @@
 
 const crypto = require('crypto');
 const { ethers } = require('ethers');
-const { Document, DOCUMENT_STATUS } = require('../models/Document');
+const { Document, DOCUMENT_STATUS, DOCUMENT_SOURCES } = require('../models/Document');
+const { Credential } = require('../models/Credential');
 const AuditLog = require('../models/AuditLog');
 const cryptoService = require('./crypto.service');
 const ipfsService = require('./ipfs.service');
@@ -138,6 +139,7 @@ async function listDocuments({
   page = 1,
   limit = 20,
   category,
+  source,
   search,
   includeArchived = 'false',
   sortBy = 'newest',
@@ -149,6 +151,9 @@ async function listDocuments({
   }
   if (category) {
     filter.category = category;
+  }
+  if (source) {
+    filter.source = source;
   }
   if (search) {
     const regex = new RegExp(escapeRegex(search), 'i');
@@ -273,7 +278,23 @@ async function verifyDocumentIntegrity({ user, documentId, req = null }) {
 
   let onChain = { exists: false, ownerHash: null, anchoredBy: null, anchoredAt: null };
   try {
-    onChain = await blockchainService.verifyDocumentHashOnChain(documentHashBytes32);
+    if (document.source === DOCUMENT_SOURCES.ISSUER_ISSUED && document.credentialId) {
+      const linkedCred = await Credential.findById(document.credentialId).select('commitment');
+      if (linkedCred?.commitment) {
+        const credChain = await blockchainService.verifyCredentialOnChain(linkedCred.commitment);
+        onChain = {
+          exists: Boolean(credChain.exists && credChain.active),
+          active: credChain.active,
+          revoked: credChain.revoked,
+          expired: credChain.expired,
+          ownerHash: null,
+          anchoredBy: credChain.issuer,
+          anchoredAt: credChain.issuedAt,
+        };
+      }
+    } else {
+      onChain = await blockchainService.verifyDocumentHashOnChain(documentHashBytes32);
+    }
   } catch {
     // Blockchain optional when not anchored or RPC unavailable during IPFS check
   }

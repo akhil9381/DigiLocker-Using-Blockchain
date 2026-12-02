@@ -6,6 +6,7 @@ const { Document, DOCUMENT_STATUS } = require('../models/Document');
 const { Credential, CREDENTIAL_STATUS } = require('../models/Credential');
 const { ConsentShare, CONSENT_STATUS } = require('../models/ConsentShare');
 const { VerificationRequest, REQUEST_STATUS } = require('../models/VerificationRequest');
+const { DocumentRequest, DOCUMENT_REQUEST_STATUS } = require('../models/DocumentRequest');
 const { VerificationLog } = require('../models/VerificationLog');
 const AuditLog = require('../models/AuditLog');
 const blockchainService = require('./blockchain.service');
@@ -29,6 +30,7 @@ async function getPlatformAnalytics() {
     credentialCounts,
     activeConsents,
     requestCounts,
+    docRequestCounts,
     zkpTotal,
     zkpValid,
     suspiciousFailures24h,
@@ -43,6 +45,7 @@ async function getPlatformAnalytics() {
     Credential.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     ConsentShare.countDocuments({ status: CONSENT_STATUS.ACTIVE }),
     VerificationRequest.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    DocumentRequest.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
     VerificationLog.countDocuments({}),
     VerificationLog.countDocuments({ verdict: 'VALID' }),
     AuditLog.countDocuments({ status: 'FAILURE', createdAt: { $gte: since24h } }),
@@ -53,6 +56,7 @@ async function getPlatformAnalytics() {
   const issuerMap = toMap(issuerApprovals);
   const credMap = toMap(credentialCounts);
   const reqMap = toMap(requestCounts);
+  const docReqMap = toMap(docRequestCounts);
 
   return {
     users: {
@@ -84,6 +88,16 @@ async function getPlatformAnalytics() {
       pending: reqMap[REQUEST_STATUS.PENDING] || 0,
       approved: reqMap[REQUEST_STATUS.APPROVED] || 0,
       rejected: reqMap[REQUEST_STATUS.REJECTED] || 0,
+    },
+    documentRequests: {
+      total: Object.values(docReqMap).reduce((sum, n) => sum + n, 0),
+      pending: docReqMap[DOCUMENT_REQUEST_STATUS.PENDING] || 0,
+      underReview: docReqMap[DOCUMENT_REQUEST_STATUS.UNDER_REVIEW] || 0,
+      additionalInfoRequired: docReqMap[DOCUMENT_REQUEST_STATUS.ADDITIONAL_INFO_REQUIRED] || 0,
+      approved: docReqMap[DOCUMENT_REQUEST_STATUS.APPROVED] || 0,
+      rejected: docReqMap[DOCUMENT_REQUEST_STATUS.REJECTED] || 0,
+      issued: docReqMap[DOCUMENT_REQUEST_STATUS.ISSUED] || 0,
+      cancelled: docReqMap[DOCUMENT_REQUEST_STATUS.CANCELLED] || 0,
     },
     zkpVerifications: {
       total: zkpTotal,

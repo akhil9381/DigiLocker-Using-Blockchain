@@ -18,7 +18,7 @@ All protected routes require `Authorization: Bearer <jwt>`. Request payloads and
 
 ## Encrypted Document Vault (`/documents` — `USER`)
 - `POST /documents` — Upload & AES-256-GCM encrypt document (`IDENTITY`, `EDUCATION`, `EMPLOYMENT`, `FINANCIAL`, `MEDICAL`, `LEGAL`, `OTHER`), pin ciphertext to IPFS, store SHA-256 hash.
-- `GET /documents` — Paginated list with `category`, `search`, `includeArchived`, and `sortBy` (`newest`, `oldest`, `title_asc`, `title_desc`, `size_desc`, `size_asc`).
+- `GET /documents` — Paginated list with `category`, `source` (`HOLDER_UPLOADED` | `ISSUER_ISSUED`), `search`, `includeArchived`, and `sortBy` (`newest`, `oldest`, `title_asc`, `title_desc`, `size_desc`, `size_asc`).
 - `GET /documents/:id` — Metadata + precomputed `documentHashBytes32` & `ownerHashBytes32` for anchoring.
 - `GET /documents/:id/preview` — Decrypt, verify constant-time SHA-256, stream inline (`Content-Disposition: inline`).
 - `GET /documents/:id/download` — Decrypt, verify SHA-256, download (`Content-Disposition: attachment`).
@@ -49,6 +49,19 @@ All protected routes require `Authorization: Bearer <jwt>`. Request payloads and
 - `POST /zkp/verify` (`VERIFIER`, `USER`, `ADMIN`) — Verify proof off-chain (`snarkjs`), check on-chain `CredentialRegistry` active/revoked state, optionally invoke on-chain `Groth16Verifier.verifyProof(...)`, and persist `VerificationLog`.
 - `GET /zkp/history` — Role-scoped `VerificationLog` history.
 - `GET /zkp/reports/:id` — Generate structured non-PII verification compliance report with live on-chain status & issuer signature status.
+
+## Issuer-Based Document Requests & Issuance (`/document-requests`)
+- `GET /document-requests/issuers` (`USER`, `ADMIN`) — Discover active, on-chain authorized institution issuers (filterable by `search`, `documentType`, `institutionType`).
+- `GET /document-requests/stats` (`USER`, `ISSUER`) — Role-scoped counts across all 7 request statuses (`PENDING`, `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUIRED`, `APPROVED`, `REJECTED`, `ISSUED`, `CANCELLED`).
+- `POST /document-requests` (`USER`) — Submit dynamic document request with AES-256-GCM encrypted identification & supporting details, HMAC lookup hashes, and raw 12-digit Aadhaar rejection. Fires `DOC_REQUEST_SUBMITTED` and `DOC_REQUEST_RECEIVED`.
+- `GET /document-requests` (`USER`, `ISSUER`) — Role-scoped paginated list supporting status/type/category filters and search by `requestId` or exact Student ID / Roll No / Registration No HMAC lookup.
+- `GET /document-requests/:id` (`USER`, `ISSUER`) — Retrieve full decrypted request details, assigned officer, verification checklist, and status history.
+- `PATCH /document-requests/:id/cancel` (`USER`) — Holder cancels `PENDING` or `ADDITIONAL_INFO_REQUIRED` request and notifies issuer (`DOC_REQUEST_CANCELLED`).
+- `PATCH /document-requests/:id/respond` (`USER`) — Holder updates details & responds to `ADDITIONAL_INFO_REQUIRED`, returning status to `UNDER_REVIEW` and notifying issuer (`DOC_REQUEST_INFO_SUBMITTED`).
+- `PATCH /document-requests/:id/assign` (`ISSUER`) — Assign request to authorized institution officer (`name`, `email`, `roleTitle`).
+- `PATCH /document-requests/:id/review` (`ISSUER`) — Transition request to `UNDER_REVIEW`, `ADDITIONAL_INFO_REQUIRED`, `APPROVED` (enforces manual `recordsChecked` + `identityConfirmed` checklist), or `REJECTED`; notifies holder.
+- `POST /document-requests/:id/prepare-issuance` (`ISSUER`) — Validate `APPROVED` request + on-chain authorization, bind strictly to holder account, and prepare Poseidon commitment + EIP-191 `signatureMessage`.
+- `POST /document-requests/:id/finalize-issuance` (`ISSUER`) — Optional multipart certificate `file` (auto-generates signed official PDF if omitted); verifies required EIP-191 signature + mined `CredentialIssued` tx, encrypts PDF with AES-256-GCM for IPFS, creates `ISSUER_ISSUED` Document + Credential, marks request `ISSUED`, and notifies holder (`DOC_REQUEST_ISSUED`).
 
 ## Consent Sharing & Verification Requests (`/consents`, `/verification-requests`, `/notifications`)
 - `POST /consents` (`USER`), `GET /consents`, `DELETE /consents/:id` (`USER`), `GET /consents/:id/document` (`VERIFIER`), `GET /consents/:id/credential` (`VERIFIER`)

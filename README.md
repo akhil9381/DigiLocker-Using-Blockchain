@@ -14,15 +14,18 @@ A decentralized digital document vault and privacy-preserving credential verific
 
 ### Citizen / User Portal
 - JWT registration/login, profile & password management, MetaMask wallet challenge linking
-- Dashboard statistics (stored documents, active credentials, active consents, pending requests, unread notifications)
-- AES-256-GCM encrypted document upload/download/inline preview (PDF, PNG, JPEG, WEBP, TXT, JSON) with search, category filter (`IDENTITY`, `EDUCATION`, `EMPLOYMENT`, `FINANCIAL`, `MEDICAL`, `LEGAL`, `OTHER`), sorting, and archival
+- Dashboard statistics (stored documents, active document requests, active credentials, active consents, pending verifier requests, unread notifications)
+- **Dual Document Acquisition:**
+  - **Request from Authorized Issuer** (`/user/request-documents` & `/user/document-requests`): search on-chain authorized institutions, submit dynamic identification/supporting details (encrypted at rest, Aadhaar guarded), track 7-stage status timeline (`PENDING` through `ISSUED`), cancel, or resubmit clarification responses
+  - **Upload Manually** (`/user/documents`): AES-256-GCM encrypted upload/download/inline preview (PDF, PNG, JPEG, WEBP, TXT, JSON) with search, category filter, source filter (`Holder Uploaded` vs `Issuer Issued`), sorting, and archival
 - Blockchain document SHA-256 hash anchoring (`registerDocumentHash`) and end-to-end integrity check (IPFS + SHA-256 + on-chain anchor) + document access history
 - Verifiable credential wallet with ECDSA issuer signature badge, encrypted certificate attachment download, opaque QR code export (`DIGILOCKER_QR`), and time-limited selective consent shares
 - In-browser Groth16 proving for Age Threshold, Graduation Year Threshold, CGPA Threshold, Degree Possession, and Credential Validity
 - Incoming verifier request inbox (approve via inline ZKP or selective consent share, or decline) + notification center
 
 ### Institution / Issuer Portal
-- Institution registration with Administrator + on-chain `IssuerRegistry` approval governance
+- Institution profile management (institution type, supported document types, authorized officer roster) with Administrator + on-chain `IssuerRegistry` approval governance
+- Incoming Document Requests console (`/issuer/requests`): search by request ID / student ID / roll / reg number, assign officers, manual record verification checklist, request clarification info, approve/reject, sign EIP-191 attestation, encrypt official PDF on IPFS, and register commitments on-chain
 - Analytics dashboard (total/active/revoked/expired counts & breakdown by credential type)
 - Citizen/student search autocomplete
 - Issuance of `AGE_VERIFICATION`, `DEGREE_CERTIFICATE`, `MARKSHEET`, `ENROLLMENT_CERTIFICATE`, `IDENTITY_CARD`, `EMPLOYMENT_PROOF`, and `RESIDENCY_PROOF`
@@ -122,6 +125,6 @@ Ensure Docker MongoDB (`27018`) and Kubo IPFS (`5001`) are running, and a local 
 
 - **ZKP circuits (9 Mocha tests across 5 circuits):** `npm run test:zkp`
 - **Solidity smart contracts & 5 on-chain Groth16 verifiers (14 Mocha tests):** `npm run test:blockchain`
-- **Backend unit & E2E integration tests (8 Jest suites / 21 tests):** `npm run test:backend`
+- **Backend unit & E2E integration tests (10 Jest suites / 24 tests):** `npm run test:backend`
 - **Frontend utility tests & Vite production bundle:** `npm run test:frontend` and `npm --workspace=frontend run build`
 - **Run all workspace test suites:** `npm test`

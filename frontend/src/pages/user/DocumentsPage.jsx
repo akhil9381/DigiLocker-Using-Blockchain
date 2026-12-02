@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Anchor,
   Archive,
+  Award,
   Check,
   CheckCircle2,
   Copy,
   Download,
   Eye,
   FileLock2,
+  FilePlus2,
   History,
   Plus,
   Search,
@@ -17,7 +20,11 @@ import {
 import * as documentService from '../../services/document.service';
 import * as contractService from '../../services/contract.service';
 import { extractApiErrorMessage } from '../../services/apiClient';
-import { DOCUMENT_CATEGORIES } from '../../utils/constants';
+import {
+  DOCUMENT_CATEGORIES,
+  DOCUMENT_SOURCES,
+  DOCUMENT_SOURCE_LABELS,
+} from '../../utils/constants';
 import { formatDateTime, formatFileSize, truncateAddress, truncateCid } from '../../utils/formatters';
 import { Button } from '../../components/common/Button';
 import { FileDropzone } from '../../components/common/FileDropzone';
@@ -26,6 +33,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { ShareConsentModal } from '../../components/consent/ShareConsentModal';
 
 export function DocumentsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [documents, setDocuments] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [filters, setFilters] = useState({
@@ -33,6 +41,7 @@ export function DocumentsPage() {
     limit: 12,
     search: '',
     category: '',
+    source: '',
     sortBy: 'newest',
   });
   const [loading, setLoading] = useState(true);
@@ -66,6 +75,7 @@ export function DocumentsPage() {
       };
       if (filters.search.trim()) params.search = filters.search.trim();
       if (filters.category) params.category = filters.category;
+      if (filters.source) params.source = filters.source;
 
       const result = await documentService.listDocuments(params);
       setDocuments(result.documents);
@@ -83,6 +93,15 @@ export function DocumentsPage() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    if (searchParams.get('upload') === '1') {
+      openUploadModal();
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('upload');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     return () => {
@@ -280,14 +299,23 @@ export function DocumentsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Encrypted Document Vault</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Files are encrypted with per-document AES-256-GCM keys, pinned on IPFS, and can be
-            anchored on Ethereum.
+            Access both Issuer Issued official certificates and Holder Uploaded documents encrypted
+            with AES-256-GCM on IPFS.
           </p>
         </div>
-        <Button onClick={openUploadModal}>
-          <Plus className="h-4 w-4" />
-          Upload Encrypted Document
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/user/request-documents"
+            className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+          >
+            <FilePlus2 className="h-4 w-4" />
+            Request from Issuer
+          </Link>
+          <Button onClick={openUploadModal}>
+            <Plus className="h-4 w-4" />
+            Upload Encrypted Document
+          </Button>
+        </div>
       </div>
 
       {banner && (
@@ -316,6 +344,16 @@ export function DocumentsPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <select
+            value={filters.source}
+            onChange={(e) => setFilters((prev) => ({ ...prev, source: e.target.value, page: 1 }))}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+          >
+            <option value="">All Sources</option>
+            <option value={DOCUMENT_SOURCES.HOLDER_UPLOADED}>Holder Uploaded</option>
+            <option value={DOCUMENT_SOURCES.ISSUER_ISSUED}>Issuer Issued</option>
+          </select>
+
           <select
             value={filters.category}
             onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value, page: 1 }))}
@@ -379,6 +417,13 @@ export function DocumentsPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge
+                        status={doc.source || DOCUMENT_SOURCES.HOLDER_UPLOADED}
+                        label={
+                          DOCUMENT_SOURCE_LABELS[doc.source || DOCUMENT_SOURCES.HOLDER_UPLOADED] ||
+                          'Holder Uploaded'
+                        }
+                      />
                       {doc.anchoredOnChain && (
                         <StatusBadge status="ANCHORED" label="On-Chain" />
                       )}
@@ -391,6 +436,12 @@ export function DocumentsPage() {
                   )}
 
                   <dl className="mt-4 space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                    {doc.source === DOCUMENT_SOURCES.ISSUER_ISSUED && doc.issuerName && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="font-medium text-slate-500">Issued By</dt>
+                        <dd className="font-medium text-indigo-800">{doc.issuerName}</dd>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-2">
                       <dt className="font-medium text-slate-500">IPFS CID</dt>
                       <dd className="flex items-center gap-1.5 font-mono text-slate-800">
@@ -480,6 +531,15 @@ export function DocumentsPage() {
                     <Share2 className="h-3.5 w-3.5" />
                     Share
                   </Button>
+                  {doc.credentialId && (
+                    <Link
+                      to="/user/credentials"
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <Award className="h-3.5 w-3.5" />
+                      ZKP / QR
+                    </Link>
+                  )}
                   <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(doc)}>
                     <Archive className="h-3.5 w-3.5 text-rose-600" />
                     <span className="text-rose-600">Archive</span>

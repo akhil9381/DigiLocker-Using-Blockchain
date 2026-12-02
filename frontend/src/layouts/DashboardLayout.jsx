@@ -7,6 +7,8 @@ import {
   Building2,
   ClipboardCheck,
   FileCheck2,
+  FilePlus2,
+  FolderCheck,
   FolderLock,
   LayoutDashboard,
   LogOut,
@@ -30,9 +32,11 @@ function getNavItems(role) {
     case ROLES.USER:
       return [
         { to: '/user/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { to: '/user/request-documents', label: 'Request Docs', icon: FilePlus2 },
+        { to: '/user/document-requests', label: 'My Requests', icon: FolderCheck },
         { to: '/user/documents', label: 'Documents', icon: FolderLock },
         { to: '/user/credentials', label: 'Credentials', icon: Award },
-        { to: '/user/requests', label: 'Requests', icon: ClipboardCheck },
+        { to: '/user/requests', label: 'Verifier Requests', icon: ClipboardCheck },
         { to: '/user/consents', label: 'Consent Shares', icon: Share2 },
         { to: '/notifications', label: 'Notifications', icon: Bell },
         { to: '/profile', label: 'Profile', icon: UserCircle2 },
@@ -41,6 +45,7 @@ function getNavItems(role) {
     case ROLES.ISSUER:
       return [
         { to: '/issuer/dashboard', label: 'Issuer Console', icon: LayoutDashboard },
+        { to: '/issuer/requests', label: 'Incoming Requests', icon: ClipboardCheck },
         { to: '/issuer/credentials', label: 'Issue & Bulk', icon: FileCheck2 },
         { to: '/notifications', label: 'Notifications', icon: Bell },
         { to: '/profile', label: 'Profile', icon: UserCircle2 },

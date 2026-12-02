@@ -35,7 +35,7 @@ const upload = multer({
   },
 });
 
-function uploadSingleDocument(req, res, next) {
+function runSingleUpload(req, res, next, { required }) {
   upload.single('file')(req, res, (err) => {
     if (err) {
       if (err instanceof ApiError) {
@@ -53,6 +53,9 @@ function uploadSingleDocument(req, res, next) {
     }
 
     if (!req.file) {
+      if (!required) {
+        return next();
+      }
       return next(new ApiError(400, 'Document file is required', 'FILE_REQUIRED'));
     }
 
@@ -64,8 +67,17 @@ function uploadSingleDocument(req, res, next) {
   });
 }
 
+function uploadSingleDocument(req, res, next) {
+  return runSingleUpload(req, res, next, { required: true });
+}
+
+function uploadOptionalDocument(req, res, next) {
+  return runSingleUpload(req, res, next, { required: false });
+}
+
 module.exports = {
   uploadSingleDocument,
+  uploadOptionalDocument,
   ALLOWED_MIME_TYPES,
   MAX_FILE_SIZE_BYTES,
 };

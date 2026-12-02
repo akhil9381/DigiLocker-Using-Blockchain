@@ -11,8 +11,11 @@ import { DocumentsPage } from './pages/user/DocumentsPage';
 import { CredentialsPage } from './pages/user/CredentialsPage';
 import { ConsentSharesPage } from './pages/user/ConsentSharesPage';
 import { UserRequestsPage } from './pages/user/UserRequestsPage';
+import { RequestDocumentsPage } from './pages/user/RequestDocumentsPage';
+import { MyDocumentRequestsPage } from './pages/user/MyDocumentRequestsPage';
 import { IssuerDashboard } from './pages/issuer/IssuerDashboard';
 import { IssueCredentialPage } from './pages/issuer/IssueCredentialPage';
+import { IssuerRequestsPage } from './pages/issuer/IssuerRequestsPage';
 import { VerifierDashboard } from './pages/verifier/VerifierDashboard';
 import { VerifyProofPage } from './pages/verifier/VerifyProofPage';
 import { SharedAccessPage } from './pages/verifier/SharedAccessPage';
@@ -52,6 +55,8 @@ export function App() {
             <Route element={<ProtectedRoute allowedRoles={[ROLES.USER]} />}>
               <Route element={<DashboardLayout />}>
                 <Route path="/user/dashboard" element={<UserDashboard />} />
+                <Route path="/user/request-documents" element={<RequestDocumentsPage />} />
+                <Route path="/user/document-requests" element={<MyDocumentRequestsPage />} />
                 <Route path="/user/documents" element={<DocumentsPage />} />
                 <Route path="/user/credentials" element={<CredentialsPage />} />
                 <Route path="/user/requests" element={<UserRequestsPage />} />
@@ -62,6 +67,7 @@ export function App() {
             <Route element={<ProtectedRoute allowedRoles={[ROLES.ISSUER]} />}>
               <Route element={<DashboardLayout />}>
                 <Route path="/issuer/dashboard" element={<IssuerDashboard />} />
+                <Route path="/issuer/requests" element={<IssuerRequestsPage />} />
                 <Route path="/issuer/credentials" element={<IssueCredentialPage />} />
               </Route>
             </Route>

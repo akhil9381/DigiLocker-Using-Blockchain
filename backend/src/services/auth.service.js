@@ -51,6 +51,12 @@ async function register(payload, req = null) {
     if (payload.institutionRegistrationId) {
       userData.institutionRegistrationId = payload.institutionRegistrationId;
     }
+    if (payload.institutionType) {
+      userData.institutionType = payload.institutionType;
+    }
+    if (Array.isArray(payload.authorizedDocumentTypes) && payload.authorizedDocumentTypes.length) {
+      userData.authorizedDocumentTypes = payload.authorizedDocumentTypes;
+    }
   }
 
   if (payload.organizationName) {
@@ -153,7 +159,13 @@ async function updateProfile({ userId, updates, req = null }) {
 
   const allowedKeys = ['fullName', 'phone', 'bio', 'organizationName'];
   if (user.role === ROLES.ISSUER) {
-    allowedKeys.push('institutionName', 'institutionRegistrationId');
+    allowedKeys.push(
+      'institutionName',
+      'institutionRegistrationId',
+      'institutionType',
+      'authorizedDocumentTypes',
+      'authorizedPersonnel'
+    );
   }
 
   const updatedFields = [];

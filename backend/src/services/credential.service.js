@@ -332,6 +332,9 @@ async function persistCredentialRecord({
   txHash,
   txInfo,
   signaturePayload,
+  documentRequestId = undefined,
+  attachmentMeta = null,
+  skipDefaultNotification = false,
 }) {
   const subjectId = subject._id.toString();
   const claimPlaintext = Buffer.from(
@@ -341,7 +344,7 @@ async function persistCredentialRecord({
   const encrypted = cryptoService.encryptBuffer(claimPlaintext, subjectId);
   const verificationRef = crypto.randomBytes(16).toString('hex');
 
-  const credential = await Credential.create({
+  const createPayload = {
     issuerId: issuerUser.id,
     subjectId,
     issuerWallet: issuerUser.walletAddress.toLowerCase(),
@@ -363,16 +366,32 @@ async function persistCredentialRecord({
     issuedAt: new Date(txInfo.issuedAtUnix * 1000),
     expiresAt: txInfo.expiresAtUnix ? new Date(txInfo.expiresAtUnix * 1000) : null,
     linkedDocumentId: item.linkedDocumentId || null,
-  });
+  };
 
-  await createNotification({
-    recipientId: subject._id,
-    type: 'CREDENTIAL_ISSUED',
-    title: 'New Verifiable Credential Issued',
-    message: `${credential.issuerName} issued "${credential.title}" (${credential.credentialType}) to your vault.`,
-    resourceType: 'CREDENTIAL',
-    resourceId: credential._id.toString(),
-  });
+  if (documentRequestId) {
+    createPayload.documentRequestId = documentRequestId;
+  }
+
+  if (attachmentMeta) {
+    createPayload.attachmentIpfsCid = attachmentMeta.ipfsCid;
+    createPayload.attachmentFilename = attachmentMeta.filename;
+    createPayload.attachmentMimeType = attachmentMeta.mimeType;
+    createPayload.attachmentFileHash = attachmentMeta.fileHash;
+    createPayload.attachmentEncryption = attachmentMeta.encryption;
+  }
+
+  const credential = await Credential.create(createPayload);
+
+  if (!skipDefaultNotification) {
+    await createNotification({
+      recipientId: subject._id,
+      type: 'CREDENTIAL_ISSUED',
+      title: 'New Verifiable Credential Issued',
+      message: `${credential.issuerName} issued "${credential.title}" (${credential.credentialType}) to your vault.`,
+      resourceType: 'CREDENTIAL',
+      resourceId: credential._id.toString(),
+    });
+  }
 
   return credential;
 }
@@ -880,6 +899,10 @@ async function verifyByQrRef({ verifierUser, verificationRef, req = null }) {
 }
 
 module.exports = {
+  assertAuthorizedIssuer,
+  buildPreparedItem,
+  assertItemHashesAndSignature,
+  persistCredentialRecord,
   buildIssuerSignatureMessage,
   verifyIssuerSignatureRecord,
   getIssuerStatus,

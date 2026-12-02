@@ -12,6 +12,7 @@ const zkpRoutes = require('./zkp.routes');
 const consentRoutes = require('./consent.routes');
 const notificationRoutes = require('./notification.routes');
 const verificationRequestRoutes = require('./verificationRequest.routes');
+const documentRequestRoutes = require('./documentRequest.routes');
 const adminRoutes = require('./admin.routes');
 const zkpService = require('../services/zkp.service');
 const { ARTIFACTS_DIR } = require('../config/blockchain');
@@ -47,6 +48,7 @@ router.use('/zkp', zkpRoutes);
 router.use('/consents', consentRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/verification-requests', verificationRequestRoutes);
+router.use('/document-requests', documentRequestRoutes);
 router.use('/admin', adminRoutes);
 
 module.exports = router;

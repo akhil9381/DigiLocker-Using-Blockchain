@@ -1,7 +1,7 @@
 'use strict';
 
 const { z } = require('zod');
-const { DOCUMENT_CATEGORIES } = require('../models/Document');
+const { DOCUMENT_CATEGORIES, DOCUMENT_SOURCES } = require('../models/Document');
 
 const SORT_OPTIONS = ['newest', 'oldest', 'title_asc', 'title_desc', 'size_desc', 'size_asc'];
 
@@ -34,6 +34,7 @@ const listDocumentsSchema = z.object({
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     category: optionalEmptyToUndefined(z.enum(DOCUMENT_CATEGORIES)),
+    source: optionalEmptyToUndefined(z.enum(Object.values(DOCUMENT_SOURCES))),
     search: optionalEmptyToUndefined(z.string().trim().min(1).max(100)),
     includeArchived: optionalEmptyToUndefined(z.enum(['true', 'false'])),
     sortBy: optionalEmptyToUndefined(z.enum(SORT_OPTIONS)).default('newest'),

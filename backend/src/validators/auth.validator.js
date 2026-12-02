@@ -1,7 +1,8 @@
 'use strict';
 
 const { z } = require('zod');
-const { SELF_REGISTER_ROLES, ROLES } = require('../models/User');
+const { SELF_REGISTER_ROLES, ROLES, INSTITUTION_TYPES } = require('../models/User');
+const { CREDENTIAL_TYPES } = require('../models/Credential');
 
 const optionalTrimmedString = (minLen, maxLen) =>
   z.preprocess(
@@ -31,6 +32,8 @@ const registerSchema = z.object({
       role: z.enum(SELF_REGISTER_ROLES).default(ROLES.USER),
       institutionName: optionalTrimmedString(2, 150),
       institutionRegistrationId: optionalTrimmedString(2, 100),
+      institutionType: optionalTrimmedString(2, 40).pipe(z.enum(INSTITUTION_TYPES).optional()),
+      authorizedDocumentTypes: z.array(z.enum(CREDENTIAL_TYPES)).max(20).optional(),
       organizationName: optionalTrimmedString(2, 150),
     })
     .superRefine((data, ctx) => {
@@ -78,6 +81,19 @@ const updateProfileSchema = z.object({
         (val) => (typeof val === 'string' && val.trim() === '' ? '' : val),
         z.string().trim().max(100).optional()
       ),
+      institutionType: optionalTrimmedString(2, 40).pipe(z.enum(INSTITUTION_TYPES).optional()),
+      authorizedDocumentTypes: z.array(z.enum(CREDENTIAL_TYPES)).max(20).optional(),
+      authorizedPersonnel: z
+        .array(
+          z.object({
+            name: z.string().trim().min(2).max(100),
+            email: z.string().trim().email().toLowerCase(),
+            roleTitle: optionalTrimmedString(2, 100),
+            active: z.boolean().optional().default(true),
+          })
+        )
+        .max(50)
+        .optional(),
       organizationName: z.preprocess(
         (val) => (typeof val === 'string' && val.trim() === '' ? '' : val),
         z.string().trim().max(150).optional()

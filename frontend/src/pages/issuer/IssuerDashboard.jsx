@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Ban, Building2, CheckCircle2, ScrollText, XCircle } from 'lucide-react';
+import { Award, Ban, Building2, CheckCircle2, ClipboardCheck, ScrollText, XCircle } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import * as credentialService from '../../services/credential.service';
+import * as documentRequestService from '../../services/documentRequest.service';
 import { CREDENTIAL_TYPE_LABELS } from '../../utils/constants';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { WalletLinkCard } from '../../components/common/WalletLinkCard';
@@ -10,15 +11,18 @@ import { WalletLinkCard } from '../../components/common/WalletLinkCard';
 export function IssuerDashboard() {
   const { user } = useAuth();
   const [analytics, setAnalytics] = useState(null);
+  const [requestStats, setRequestStats] = useState(null);
 
   useEffect(() => {
     let active = true;
-    credentialService
-      .getIssuerAnalytics()
-      .then((data) => {
-        if (active) setAnalytics(data);
-      })
-      .catch(() => {});
+    Promise.allSettled([
+      credentialService.getIssuerAnalytics(),
+      documentRequestService.getRequestStats(),
+    ]).then(([credRes, reqRes]) => {
+      if (!active) return;
+      if (credRes.status === 'fulfilled') setAnalytics(credRes.value);
+      if (reqRes.status === 'fulfilled') setRequestStats(reqRes.value);
+    });
     return () => {
       active = false;
     };
@@ -98,7 +102,41 @@ export function IssuerDashboard() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {requestStats && (
+        <div className="rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-sky-50 p-5 shadow-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Incoming Holder Document Requests
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                {requestStats.pending} pending · {requestStats.underReview} under review ·{' '}
+                {requestStats.approved} ready for credential issuance · {requestStats.issued} issued
+              </p>
+            </div>
+            <Link
+              to="/issuer/requests"
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500"
+            >
+              <ClipboardCheck className="h-4 w-4" />
+              Review Incoming Requests
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Link
+          to="/issuer/requests"
+          className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
+        >
+          <ClipboardCheck className="h-6 w-6 text-indigo-600" />
+          <h3 className="mt-3 text-base font-semibold text-slate-900">Incoming Requests</h3>
+          <p className="mt-1 text-xs text-slate-600">
+            Verify holder records, request info, approve, and issue signed credentials.
+          </p>
+        </Link>
+
         <Link
           to="/issuer/credentials"
           className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"

@@ -140,3 +140,330 @@ export const CREDENTIAL_TYPES = [
 export const CREDENTIAL_TYPE_LABELS = Object.freeze(
   Object.fromEntries(CREDENTIAL_TYPES.map((t) => [t.value, t.label]))
 );
+
+export const INSTITUTION_TYPES = [
+  { value: 'UNIVERSITY', label: 'University' },
+  { value: 'COLLEGE', label: 'College / Institute' },
+  { value: 'GOVERNMENT', label: 'Government Agency' },
+  { value: 'EMPLOYER', label: 'Employer / Corporation' },
+  { value: 'ORGANIZATION', label: 'Registered Organization' },
+  { value: 'OTHER', label: 'Other Institution' },
+];
+
+export const DOCUMENT_SOURCES = Object.freeze({
+  HOLDER_UPLOADED: 'HOLDER_UPLOADED',
+  ISSUER_ISSUED: 'ISSUER_ISSUED',
+});
+
+export const DOCUMENT_SOURCE_LABELS = Object.freeze({
+  HOLDER_UPLOADED: 'Holder Uploaded',
+  ISSUER_ISSUED: 'Issuer Issued',
+});
+
+export const DOCUMENT_REQUEST_STATUS_LIST = Object.freeze([
+  'PENDING',
+  'UNDER_REVIEW',
+  'ADDITIONAL_INFO_REQUIRED',
+  'APPROVED',
+  'REJECTED',
+  'ISSUED',
+  'CANCELLED',
+]);
+
+export const DOCUMENT_REQUEST_STATUS_LABELS = Object.freeze({
+  PENDING: 'Pending',
+  UNDER_REVIEW: 'Under Review',
+  ADDITIONAL_INFO_REQUIRED: 'Additional Information Required',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  ISSUED: 'Issued',
+  CANCELLED: 'Cancelled',
+});
+
+export const DOCUMENT_REQUEST_TEMPLATES = Object.freeze({
+  DEGREE_CERTIFICATE: {
+    defaultCategory: 'EDUCATION',
+    identificationFields: [
+      { key: 'rollNumber', label: 'Roll Number', required: true, placeholder: 'NIT21CS042' },
+      {
+        key: 'registrationNumber',
+        label: 'Registration Number',
+        required: true,
+        placeholder: 'REG-2021-0421',
+      },
+      {
+        key: 'enrollmentNumber',
+        label: 'Enrollment Number (Optional)',
+        required: false,
+        placeholder: 'ENR-2021-8842',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'universityName',
+        label: 'University / Institution Name',
+        type: 'text',
+        required: true,
+        placeholder: 'National Institute of Technology',
+      },
+      {
+        key: 'studentName',
+        label: 'Student Name (on Record)',
+        type: 'text',
+        required: true,
+        placeholder: 'Alice Citizen',
+      },
+      {
+        key: 'degree',
+        label: 'Degree',
+        type: 'text',
+        required: true,
+        placeholder: 'B.Tech',
+      },
+      {
+        key: 'branch',
+        label: 'Branch / Specialization',
+        type: 'text',
+        required: true,
+        placeholder: 'Computer Science & Engineering',
+      },
+      {
+        key: 'graduationYear',
+        label: 'Graduation Year',
+        type: 'number',
+        required: true,
+        placeholder: '2025',
+      },
+    ],
+  },
+  MARKSHEET: {
+    defaultCategory: 'EDUCATION',
+    identificationFields: [
+      { key: 'rollNumber', label: 'Roll Number', required: true, placeholder: 'NIT21CS042' },
+      {
+        key: 'registrationNumber',
+        label: 'Registration Number',
+        required: true,
+        placeholder: 'REG-2021-0421',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'universityName',
+        label: 'University / Institution Name',
+        type: 'text',
+        required: true,
+        placeholder: 'National Institute of Technology',
+      },
+      {
+        key: 'semester',
+        label: 'Semester / Term',
+        type: 'text',
+        required: true,
+        placeholder: 'Semester 8',
+      },
+      {
+        key: 'examinationYear',
+        label: 'Examination Year',
+        type: 'number',
+        required: true,
+        placeholder: '2025',
+      },
+      {
+        key: 'program',
+        label: 'Program / Branch',
+        type: 'text',
+        required: false,
+        placeholder: 'B.Tech ECE',
+      },
+    ],
+  },
+  ENROLLMENT_CERTIFICATE: {
+    defaultCategory: 'EDUCATION',
+    identificationFields: [
+      {
+        key: 'enrollmentNumber',
+        label: 'Enrollment Number',
+        required: true,
+        placeholder: 'ENR-2025-042',
+      },
+      {
+        key: 'registrationNumber',
+        label: 'Registration Number (Optional)',
+        required: false,
+        placeholder: 'REG-2025-042',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'program',
+        label: 'Academic Program',
+        type: 'text',
+        required: true,
+        placeholder: 'B.Tech Computer Science',
+      },
+      {
+        key: 'admissionYear',
+        label: 'Admission Year',
+        type: 'number',
+        required: true,
+        placeholder: '2023',
+      },
+    ],
+  },
+  IDENTITY_CARD: {
+    defaultCategory: 'IDENTITY',
+    identificationFields: [
+      {
+        key: 'documentReferenceNumber',
+        label: 'Document Reference Number',
+        required: true,
+        placeholder: 'GOV-ID-2026-4410',
+      },
+      {
+        key: 'aadhaarMaskedRef',
+        label: 'Masked Aadhaar Ref (Last 4 digits only, Optional)',
+        required: false,
+        placeholder: 'XXXX-XXXX-4821',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'issuingAuthority',
+        label: 'Issuing Authority',
+        type: 'text',
+        required: true,
+        placeholder: 'State Identity Authority',
+      },
+      {
+        key: 'birthYear',
+        label: 'Birth Year',
+        type: 'number',
+        required: false,
+        placeholder: '2001',
+      },
+      {
+        key: 'nationality',
+        label: 'Nationality',
+        type: 'text',
+        required: false,
+        placeholder: 'Indian',
+      },
+    ],
+  },
+  AGE_VERIFICATION: {
+    defaultCategory: 'IDENTITY',
+    identificationFields: [
+      {
+        key: 'documentReferenceNumber',
+        label: 'Document Reference / Certificate Number',
+        required: true,
+        placeholder: 'BIRTH-REG-2001-118',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'issuingAuthority',
+        label: 'Issuing Authority',
+        type: 'text',
+        required: true,
+        placeholder: 'Municipal Civil Registry',
+      },
+      {
+        key: 'birthYear',
+        label: 'Birth Year',
+        type: 'number',
+        required: true,
+        placeholder: '2001',
+      },
+      {
+        key: 'country',
+        label: 'Country',
+        type: 'text',
+        required: false,
+        placeholder: 'India',
+      },
+    ],
+  },
+  EMPLOYMENT_PROOF: {
+    defaultCategory: 'EMPLOYMENT',
+    identificationFields: [
+      {
+        key: 'employeeId',
+        label: 'Employee ID',
+        required: true,
+        placeholder: 'EMP-9042',
+      },
+      {
+        key: 'documentReferenceNumber',
+        label: 'HR Offer / Reference Number (Optional)',
+        required: false,
+        placeholder: 'HR-2025-9042',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'employerName',
+        label: 'Employer / Organization Name',
+        type: 'text',
+        required: true,
+        placeholder: 'Acme Corp',
+      },
+      {
+        key: 'roleTitle',
+        label: 'Role / Designation',
+        type: 'text',
+        required: true,
+        placeholder: 'Senior Software Engineer',
+      },
+      {
+        key: 'startYear',
+        label: 'Start Year',
+        type: 'number',
+        required: true,
+        placeholder: '2024',
+      },
+    ],
+  },
+  RESIDENCY_PROOF: {
+    defaultCategory: 'OTHER',
+    identificationFields: [
+      {
+        key: 'documentReferenceNumber',
+        label: 'Document / Consumer Reference Number',
+        required: true,
+        placeholder: 'RES-BLR-88210',
+      },
+    ],
+    supportingFields: [
+      {
+        key: 'issuingAuthority',
+        label: 'Issuing Municipality / Authority',
+        type: 'text',
+        required: true,
+        placeholder: 'Bengaluru Civic Office',
+      },
+      {
+        key: 'city',
+        label: 'City',
+        type: 'text',
+        required: true,
+        placeholder: 'Bengaluru',
+      },
+      {
+        key: 'state',
+        label: 'State / Region',
+        type: 'text',
+        required: false,
+        placeholder: 'Karnataka',
+      },
+      {
+        key: 'postalCode',
+        label: 'Postal Code',
+        type: 'text',
+        required: false,
+        placeholder: '560001',
+      },
+    ],
+  },
+});

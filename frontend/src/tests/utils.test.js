@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   CREDENTIAL_TYPES,
   DOCUMENT_CATEGORIES,
+  DOCUMENT_REQUEST_STATUS_LABELS,
+  DOCUMENT_REQUEST_STATUS_LIST,
+  DOCUMENT_REQUEST_TEMPLATES,
+  DOCUMENT_SOURCE_LABELS,
+  DOCUMENT_SOURCES,
+  INSTITUTION_TYPES,
   ROLE_HOME_ROUTES,
   ROLES,
   SELF_REGISTER_ROLES,
@@ -85,5 +91,30 @@ describe('frontend utilities and role constants', () => {
 
     const reverted = translateWalletError({ code: 'CALL_EXCEPTION', reason: 'DocumentAlreadyAnchored' });
     expect(reverted.message).toContain('DocumentAlreadyAnchored');
+  });
+
+  it('defines dynamic document request templates, all 7 statuses, and document source labels', () => {
+    expect(DOCUMENT_REQUEST_STATUS_LIST).toEqual([
+      'PENDING',
+      'UNDER_REVIEW',
+      'ADDITIONAL_INFO_REQUIRED',
+      'APPROVED',
+      'REJECTED',
+      'ISSUED',
+      'CANCELLED',
+    ]);
+    for (const status of DOCUMENT_REQUEST_STATUS_LIST) {
+      expect(DOCUMENT_REQUEST_STATUS_LABELS[status]).toBeTruthy();
+    }
+    expect(DOCUMENT_SOURCE_LABELS[DOCUMENT_SOURCES.HOLDER_UPLOADED]).toBe('Holder Uploaded');
+    expect(DOCUMENT_SOURCE_LABELS[DOCUMENT_SOURCES.ISSUER_ISSUED]).toBe('Issuer Issued');
+    expect(INSTITUTION_TYPES.some((t) => t.value === 'UNIVERSITY')).toBe(true);
+
+    for (const cred of CREDENTIAL_TYPES) {
+      const tpl = DOCUMENT_REQUEST_TEMPLATES[cred.value];
+      expect(tpl).toBeTruthy();
+      expect(tpl.identificationFields.length).toBeGreaterThan(0);
+      expect(tpl.supportingFields.length).toBeGreaterThan(0);
+    }
   });
 });
